@@ -1,6 +1,6 @@
 {
   "state": "running",
-  "updated_at": "2026-12-04T16:54:27Z",
+  "updated_at": "2026-12-04T16:55:59Z",
   "branch": "gpu-render",
   "cache_root": "/content/neon_blender_gpu_cache",
   "cpu_count": 12,
@@ -33,15 +33,15 @@
   },
   "current_job": "job_005_final_film_1080p",
   "progress": {
-    "updated_at": "2026-12-04T16:54:23Z",
+    "updated_at": "2026-12-04T16:55:49Z",
     "action": "render_film",
     "phase": "3d_frames",
-    "done": 655,
+    "done": 665,
     "total": 715,
-    "last_frame": 654,
+    "last_frame": 664,
     "cached": 0,
-    "avg_sec_per_frame": 6.63,
-    "eta_sec": 397.7,
+    "avg_sec_per_frame": 6.66,
+    "eta_sec": 332.9,
     "compute_backend": "OPTIX"
   },
   "last_completed_job": "job_004_final_stills_exports",
