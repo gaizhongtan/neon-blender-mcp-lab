@@ -1050,9 +1050,9 @@ class BlenderMCPApp:
                 if (
                     isinstance(intensity, bool)
                     or not math.isfinite(intensity)
-                    or not (0.0 <= intensity <= 5.0)
+                    or not (0.0 <= intensity <= 3.0)
                 ):
-                    return _error_result("INVALID_PARAMS", "intensity must be between 0.0 and 5.0")
+                    return _error_result("INVALID_PARAMS", "intensity must be between 0.0 and 3.0")
                 if (
                     isinstance(flame_turbulence, bool)
                     or not math.isfinite(flame_turbulence)
@@ -1219,6 +1219,20 @@ class BlenderMCPApp:
 
             return await self._audited_tool("set_material", params, _run)
 
+        def _validate_render_params(
+            width: int,
+            height: int,
+            samples: int,
+            frame: int | None,
+        ) -> str | None:
+            if isinstance(width, bool) or isinstance(height, bool) or not (16 <= width <= 8192 and 16 <= height <= 8192):
+                return f"Invalid render resolution: {width}x{height} (must be 16..8192)"
+            if isinstance(samples, bool) or not (1 <= samples <= 4096):
+                return f"Invalid sample count: {samples} (must be 1..4096)"
+            if frame is not None and (isinstance(frame, bool) or not (0 <= frame <= 1_048_574)):
+                return f"Invalid render frame: {frame!r} (must be 0..1048574)"
+            return None
+
         @mcp.tool(
             name="render_preview",
             title="Render Preview PNG",
@@ -1256,6 +1270,9 @@ class BlenderMCPApp:
             }
 
             async def _run() -> CallToolResult:
+                param_err = _validate_render_params(width, height, samples, frame)
+                if param_err is not None:
+                    return _error_result("INVALID_PARAMS", param_err)
                 rel_name = output_name or f"renders/preview_{int(time.time() * 1000)}_{secrets.token_hex(3)}.png"
                 resolved = self.path_jail.resolve(
                     rel_name,
@@ -1315,6 +1332,9 @@ class BlenderMCPApp:
             }
 
             async def _run() -> CallToolResult:
+                param_err = _validate_render_params(width, height, samples, frame)
+                if param_err is not None:
+                    return _error_result("INVALID_PARAMS", param_err)
                 rel_name = output_name or f"renders/final_{int(time.time() * 1000)}_{secrets.token_hex(3)}.png"
                 resolved = self.path_jail.resolve(
                     rel_name,

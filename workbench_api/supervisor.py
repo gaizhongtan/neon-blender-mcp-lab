@@ -1327,6 +1327,24 @@ class BlenderSupervisor:
         except asyncio.CancelledError:
             return
 
+    def acquire_build_job(self, preset: str) -> dict[str, Any]:
+        """Atomically acquire single-flight active job slot for `/api/scene/build` (zero-await)."""
+        if self._active_job is not None:
+            raise RenderConflictError(self._active_job)
+        job_snapshot: dict[str, Any] = {
+            "render_id": f"bld_{uuid.uuid4().hex[:12]}",
+            "type": "build",
+            "preset": str(preset),
+            "started_at": utc_now_iso(),
+        }
+        self._active_job = job_snapshot
+        return job_snapshot
+
+    def release_build_job(self, job_snapshot: dict[str, Any]) -> None:
+        """Release the single-flight build job slot if still owned by `job_snapshot`."""
+        if self._active_job is job_snapshot:
+            self._active_job = None
+
     async def execute_render(self, req: RenderRequest) -> tuple[str, dict[str, Any]]:
         """Acquire atomic single-flight render lock, execute render tool, and broadcast progress."""
         # Atomic zero-await check-and-acquire
