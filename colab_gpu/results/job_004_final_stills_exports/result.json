@@ -1,0 +1,174 @@
+{
+  "status": "ok",
+  "action": "render_stills",
+  "completed_at": "2026-12-04T15:37:45Z",
+  "elapsed_sec": 108.76,
+  "build_info": {
+    "source": "scene_builder",
+    "preset": "animated_20shot",
+    "object_count": 151,
+    "active_camera": "Cam_S01"
+  },
+  "device_info": {
+    "requested_device": "AUTO",
+    "cycles_device": "GPU",
+    "compute_backend": "OPTIX",
+    "enabled_devices": [
+      {
+        "name": "NVIDIA L4",
+        "type": "OPTIX"
+      }
+    ],
+    "denoiser": "OPENIMAGEDENOISE",
+    "denoising_use_gpu": true,
+    "has_oidn_gpu": true,
+    "has_optix_denoiser": true,
+    "blender_version": "5.2.5 LTS",
+    "python_version": "3.13.13"
+  },
+  "stills": [
+    {
+      "shot_id": "S02",
+      "filename": "hero_S02_argon_psu.png",
+      "camera": "Cam_S02",
+      "frame": 72,
+      "width": 1920,
+      "height": 1080,
+      "samples": 96,
+      "seconds": 4.94,
+      "bytes": 612458,
+      "sha256": "121ae01552d5810b77e263a679f5fd6c05fac8f50768b9ef6b426d7c1f1f61af",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S04",
+      "filename": "hero_S04_argon_reveal.png",
+      "camera": "Cam_S04",
+      "frame": 132,
+      "width": 1920,
+      "height": 1080,
+      "samples": 96,
+      "seconds": 5.69,
+      "bytes": 816231,
+      "sha256": "2f95296c649030441bf71449f338329c823c25135fd3d373ade03d4670e11cf6",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S08",
+      "filename": "hero_S08_carbon_flame.png",
+      "camera": "Cam_S08",
+      "frame": 262,
+      "width": 1920,
+      "height": 1080,
+      "samples": 96,
+      "seconds": 28.8,
+      "bytes": 427739,
+      "sha256": "4b9c7851476c7073542ade61103f5b3295375b6718e0a29e3a509966951d58a3",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S12",
+      "filename": "hero_S12_hydrogen_burner.png",
+      "camera": "Cam_S12",
+      "frame": 386,
+      "width": 1920,
+      "height": 1080,
+      "samples": 96,
+      "seconds": 8.89,
+      "bytes": 826182,
+      "sha256": "b4c032717a55728b149022fb0c7f6d549dbb7c6d31825f1176bebb4d947804f1",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S14",
+      "filename": "hero_S14_triptych_unlit_neon.png",
+      "camera": "Cam_S14",
+      "frame": 444,
+      "width": 1920,
+      "height": 1080,
+      "samples": 96,
+      "seconds": 20.14,
+      "bytes": 994664,
+      "sha256": "ffd006aca9a51a189a99518e924550255b6c46ffed388d8e2eea02ca31329537",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S16",
+      "filename": "hero_S16_neon_psu.png",
+      "camera": "Cam_S16",
+      "frame": 526,
+      "width": 1920,
+      "height": 1080,
+      "samples": 96,
+      "seconds": 8.53,
+      "bytes": 760506,
+      "sha256": "cb5cc0943f35f4ba48489ed3025b135ac154ef0b75bcfbdaafdcafde15b11447",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S18",
+      "filename": "hero_S18_neon_reveal.png",
+      "camera": "Cam_S18",
+      "frame": 590,
+      "width": 1920,
+      "height": 1080,
+      "samples": 96,
+      "seconds": 10.85,
+      "bytes": 933533,
+      "sha256": "c99ade84dab3558589b073d0385e4526c0fb93ed9fad61e3ae6a78eeb37be454",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S19",
+      "filename": "hero_S19_hero_wide.png",
+      "camera": "Cam_S19",
+      "frame": 640,
+      "width": 1920,
+      "height": 1080,
+      "samples": 96,
+      "seconds": 11.9,
+      "bytes": 670200,
+      "sha256": "e0bc8affc6c01f4c9dfcf055af92191c16845f3f92fd8cb5938dddb1867a5886",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S20",
+      "filename": "hero_S20_end_card.png",
+      "frame": 780,
+      "width": 1920,
+      "height": 1080,
+      "samples": 0,
+      "seconds": 1.34,
+      "bytes": 1633881,
+      "sha256": "cfddc86383f4e8a9c050dff010b165c7fca0ebfe91d3ece766442640066f1bd7",
+      "source": "end_card"
+    }
+  ],
+  "exports": {
+    "blend": {
+      "filename": "neon_elements_lab.blend",
+      "bytes": 3462590,
+      "sha256": "4fb1ea9a2682e7ce5a7e55a1a60fd4471c91e159fd027d6bdbc0fb7141bf879a"
+    },
+    "glb": {
+      "filename": "neon_elements_lab.glb",
+      "bytes": 6995188,
+      "sha256": "44b5c35ff010732ed3720a0a1f4e937fce554992f2af623ddb6950bea3cfa253"
+    }
+  },
+  "job_id": "job_004_final_stills_exports",
+  "total_wall_sec": 109.99,
+  "published_artifacts": [
+    "artifacts/renders/hero_S02_argon_psu.png",
+    "artifacts/renders/hero_S04_argon_reveal.png",
+    "artifacts/renders/hero_S08_carbon_flame.png",
+    "artifacts/renders/hero_S12_hydrogen_burner.png",
+    "artifacts/renders/hero_S14_triptych_unlit_neon.png",
+    "artifacts/renders/hero_S16_neon_psu.png",
+    "artifacts/renders/hero_S18_neon_reveal.png",
+    "artifacts/renders/hero_S19_hero_wide.png",
+    "artifacts/renders/hero_S20_end_card.png",
+    "artifacts/neon_elements_lab.blend",
+    "artifacts/neon_elements_lab.glb"
+  ]
+}
