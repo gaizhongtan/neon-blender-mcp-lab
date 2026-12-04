@@ -91,18 +91,31 @@ export function FilmPlayer({ filmUrl, onSelectShotCamera }: FilmPlayerProps) {
       <div className="film-layout">
         <div className="film-player-col">
           <div className="video-frame">
-            <video
-              ref={videoRef}
-              id="reproduction-film-video"
-              className="lab-video"
-              controls
-              preload="metadata"
-              playsInline
-              src={hasPlayableFilm && filmUrl ? filmUrl : undefined}
-              onTimeUpdate={handleTimeUpdate}
-              onError={() => setMediaError(true)}
-            />
-            {!hasPlayableFilm && (
+            {filmUrl ? (
+              <>
+                <video
+                  ref={videoRef}
+                  id="reproduction-film-video"
+                  className="lab-video"
+                  controls
+                  preload="metadata"
+                  playsInline
+                  src={filmUrl}
+                  onTimeUpdate={handleTimeUpdate}
+                  onError={() => setMediaError(true)}
+                />
+                {mediaError && (
+                  <div className="video-unrendered-overlay" role="status">
+                    <FilmIcon size={28} />
+                    <p className="empty-title">Video Codec Preview Unavailable in This Browser</p>
+                    <p className="empty-sub">
+                      The 35.0s MP4 artifact is available at <code>{filmUrl}</code>. Selecting any{' '}
+                      <strong>S01–S20</strong> shot below previews its timing and 3D camera live.
+                    </p>
+                  </div>
+                )}
+              </>
+            ) : (
               <div className="video-unrendered-overlay" role="status">
                 <FilmIcon size={28} />
                 <p className="empty-title">35.0s MP4 Film Not Yet Rendered</p>

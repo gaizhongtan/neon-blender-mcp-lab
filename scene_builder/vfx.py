@@ -117,7 +117,7 @@ STATION_METADATA: dict[str, dict[str, Any]] = {
         "default_flame_turbulence": None,
         "collection": "Station_Argon",
         "vfx_objects": ("Argon_Plasma_Core", "Argon_Breakdown_Arcs"),
-        "lights": ("Light_Station_Argon", "Light_Bench_Argon", "Light_Jewel_Argon"),
+        "lights": ("Light_Station_Argon", "Light_Bench_Argon", "Light_Argon_PSU_Spill", "Light_Jewel_Argon"),
     },
     "carbon": {
         "label": "Carbon (CH\u2084)",
@@ -150,7 +150,7 @@ STATION_METADATA: dict[str, dict[str, Any]] = {
         "default_flame_turbulence": None,
         "collection": "Station_Neon",
         "vfx_objects": ("Neon_Plasma_Core", "Neon_Breakdown_Arcs"),
-        "lights": ("Light_Station_Neon", "Light_Bench_Neon", "Light_Jewel_Neon"),
+        "lights": ("Light_Station_Neon", "Light_Bench_Neon", "Light_Neon_PSU_Spill", "Light_Jewel_Neon"),
     },
 }
 
@@ -329,6 +329,17 @@ STATION_LIGHT_SPECS: dict[str, tuple[dict[str, Any], ...]] = {
             "color": (0.24, 0.12, 1.00),
             "energy": 5.2,
         },
+        {
+            "name": "Light_Argon_PSU_Spill",
+            "type": "AREA",
+            "location": (-0.565, -0.065, 0.225),
+            "target": (-0.820, 0.055, 0.135),
+            "size": 0.08,
+            "size_y": 0.24,
+            "spread_deg": 70.0,
+            "color": (0.30, 0.16, 1.00),
+            "energy": 2.6,
+        },
     ),
     "carbon": (
         {
@@ -376,6 +387,17 @@ STATION_LIGHT_SPECS: dict[str, tuple[dict[str, Any], ...]] = {
             "radius": 0.050,
             "color": (1.00, 0.048, 0.010),
             "energy": 5.8,
+        },
+        {
+            "name": "Light_Neon_PSU_Spill",
+            "type": "AREA",
+            "location": (0.565, -0.065, 0.225),
+            "target": (0.820, 0.055, 0.135),
+            "size": 0.08,
+            "size_y": 0.24,
+            "spread_deg": 70.0,
+            "color": (1.00, 0.065, 0.015),
+            "energy": 2.6,
         },
     ),
 }
@@ -1028,18 +1050,18 @@ def _build_plasma_volume_material(
         # Elemental Neon fiery crimson-vermilion (R >> G > B everywhere; zero magenta, zero pastel wash!)
         col_ramp.color_ramp.elements[0].position = 0.0
         col_ramp.color_ramp.elements[0].color = (0.95, 0.012, 0.002, 1.0)
-        mid = col_ramp.color_ramp.elements.new(0.55)
-        mid.color = (1.00, 0.055 if not is_halo else 0.032, 0.006 if not is_halo else 0.004, 1.0)
         col_ramp.color_ramp.elements[1].position = 1.0
         col_ramp.color_ramp.elements[1].color = (1.00, 0.20 if not is_halo else 0.065, 0.025 if not is_halo else 0.009, 1.0)
+        mid = col_ramp.color_ramp.elements.new(0.55)
+        mid.color = (1.00, 0.055 if not is_halo else 0.032, 0.006 if not is_halo else 0.004, 1.0)
     else:
         # Elemental Argon deep royal blue-violet / electric lavender core
         col_ramp.color_ramp.elements[0].position = 0.0
         col_ramp.color_ramp.elements[0].color = (0.10, 0.028, 1.00, 1.0)
-        mid = col_ramp.color_ramp.elements.new(0.55)
-        mid.color = (0.28 if not is_halo else 0.16, 0.12 if not is_halo else 0.055, 1.00, 1.0)
         col_ramp.color_ramp.elements[1].position = 1.0
         col_ramp.color_ramp.elements[1].color = (0.52 if not is_halo else 0.26, 0.34 if not is_halo else 0.13, 1.00, 1.0)
+        mid = col_ramp.color_ramp.elements.new(0.55)
+        mid.color = (0.28 if not is_halo else 0.16, 0.12 if not is_halo else 0.055, 1.00, 1.0)
 
     nt.links.new(m3.outputs["Value"], col_ramp.inputs["Fac"])
     nt.links.new(col_ramp.outputs["Color"], vol.inputs["Emission Color"])
@@ -1704,9 +1726,32 @@ def _populate_surface_proxy_tree(
     tex.extension = "REPEAT" if scroll_uv else "EXTEND"
     tex.interpolation = "Linear"
 
+    # Blend VFX proxy texture with a normalized spectral tint via Mix(MULTIPLY) so Blender's
+    # glTF 2.0 exporter preserves BOTH emissiveTexture AND authentic cool+warm emissiveFactor.
+    r0, g0, b0 = float(emission_rgb_default[0]), float(emission_rgb_default[1]), float(emission_rgb_default[2])
+    peak_c = max(r0, g0, b0, 1e-6)
+    tint_r = 0.45 + 0.55 * (r0 / peak_c)
+    tint_g = 0.45 + 0.55 * (g0 / peak_c)
+    tint_b = 0.45 + 0.55 * (b0 / peak_c)
+    # Preserve strong cool/warm spectral separation in exported glTF emissiveFactor
+    if r0 > b0 * 1.4:
+        tint_b = min(tint_b, 0.55 * tint_r)
+    elif b0 > r0 * 1.2:
+        tint_r = min(tint_r, 0.72 * tint_b)
+        tint_g = min(tint_g, 0.78 * tint_b)
+
+    em_mix = nt.nodes.new("ShaderNodeMix")
+    em_mix.name = "EmissiveSpectralTint"
+    em_mix.data_type = "RGBA"
+    em_mix.blend_type = "MULTIPLY"
+    em_mix.location = (0, 60)
+    em_mix.inputs["Factor"].default_value = 1.0
+    em_mix.inputs[7].default_value = (tint_r, tint_g, tint_b, 1.0)
+
     nt.links.new(tc.outputs["UV"], mapping.inputs["Vector"])
     nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
-    nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
+    nt.links.new(tex.outputs["Color"], em_mix.inputs[6])
+    nt.links.new(em_mix.outputs[2], bsdf.inputs["Emission Color"])
     if alpha_linked:
         nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
@@ -2718,13 +2763,27 @@ def _build_lights(lights_col: Any) -> list[str]:
             if old_data is not None:
                 bpy.data.lights.remove(old_data)
 
-            ldata = bpy.data.lights.new(name=name, type="POINT")
+            ltype = str(spec.get("type", "POINT"))
+            ldata = bpy.data.lights.new(name=name, type=ltype)
             ldata.color = tuple(spec["color"])
             ldata.energy = float(spec["energy"])
-            ldata.shadow_soft_size = float(spec["radius"])
+            if ltype == "AREA":
+                ldata.shape = "RECTANGLE"
+                ldata.size = float(spec.get("size", 0.08))
+                ldata.size_y = float(spec.get("size_y", 0.24))
+                if hasattr(ldata, "spread") and "spread_deg" in spec:
+                    ldata.spread = math.radians(float(spec["spread_deg"]))
+            else:
+                ldata.shadow_soft_size = float(spec["radius"])
 
             lobj = bpy.data.objects.new(name, ldata)
-            lobj.location = tuple(spec["location"])
+            loc_v = Vector(spec["location"])
+            lobj.location = loc_v
+            if "target" in spec:
+                tgt_v = Vector(spec["target"])
+                lobj.rotation_euler = (tgt_v - loc_v).to_track_quat("-Z", "Y").to_euler()
+            if hasattr(lobj, "visible_camera"):
+                lobj.visible_camera = False
             lights_col.objects.link(lobj)
             created.append(lobj.name)
 
@@ -2776,7 +2835,10 @@ def build_vfx_and_lights(
     raw_vfx_tex = generate_vfx_textures()
     bl_images: dict[str, Any] = {}
     for mat_name, (img_name, rgba) in raw_vfx_tex.items():
-        bl_images[mat_name] = array_to_blender_image(img_name, rgba, colorspace="sRGB")
+        img = array_to_blender_image(img_name, rgba, colorspace="sRGB")
+        # Retain glTF surface-proxy textures across .blend saves even while Cycles uses volumetric nodes
+        img.use_fake_user = True
+        bl_images[mat_name] = img
 
     # 2. Build all 10 pure Cycles volumetric materials + 2 razor-sharp breakdown arc materials
     vfx_mats = _build_all_volumetric_and_arc_materials(bl_images)
@@ -2875,17 +2937,19 @@ def build_vfx_and_lights(
     # 4. Build darkroom studio softboxes, bokeh rim lights, jewel micro lights & station POINT lights
     lights_created = _build_lights(_get_col("Lights"))
 
-    # 5. Tune Cycles volumetric & darkroom optimization defaults
+    # 5. Tune Cycles volumetric & darkroom optimization defaults (CPU-friendly; GPU jobs override finer step rates)
     if hasattr(scene, "cycles"):
         scene.cycles.caustics_reflective = False
         scene.cycles.caustics_refractive = False
         scene.cycles.sample_clamp_indirect = 8.0
         scene.cycles.blur_glossy = 1.0
-        scene.cycles.volume_bounces = 2
+        scene.cycles.volume_bounces = 1
+        if hasattr(scene.cycles, "volume_biased"):
+            scene.cycles.volume_biased = True
         if hasattr(scene.cycles, "volume_step_rate"):
-            scene.cycles.volume_step_rate = 0.50
+            scene.cycles.volume_step_rate = 0.85
         if hasattr(scene.cycles, "volume_max_steps"):
-            scene.cycles.volume_max_steps = 128
+            scene.cycles.volume_max_steps = 64
         if hasattr(scene.cycles, "use_light_tree"):
             scene.cycles.use_light_tree = False
     scene.render.use_persistent_data = True

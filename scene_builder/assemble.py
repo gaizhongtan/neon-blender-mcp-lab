@@ -1041,6 +1041,8 @@ def _configure_cycles_for_m3_render(
     scene.cycles.blur_glossy = 1.0
     if hasattr(scene.cycles, "use_light_tree"):
         scene.cycles.use_light_tree = False
+    if hasattr(scene.cycles, "volume_biased"):
+        scene.cycles.volume_biased = True
 
     # Choose optimal bounce, volume step-rate & OIDN profile per workload
     if hasattr(scene.cycles, "use_animated_seed"):
@@ -1052,11 +1054,11 @@ def _configure_cycles_for_m3_render(
         scene.cycles.glossy_bounces = 4
         scene.cycles.transmission_bounces = 8
         scene.cycles.transparent_max_bounces = 8
-        scene.cycles.volume_bounces = int(params.get("volume_bounces", 2))
+        scene.cycles.volume_bounces = int(params.get("volume_bounces", 1))
         if hasattr(scene.cycles, "volume_step_rate"):
-            scene.cycles.volume_step_rate = float(params.get("volume_step_rate", 0.45))
+            scene.cycles.volume_step_rate = float(params.get("volume_step_rate", 0.70))
         if hasattr(scene.cycles, "volume_max_steps"):
-            scene.cycles.volume_max_steps = int(params.get("volume_max_steps", 128))
+            scene.cycles.volume_max_steps = int(params.get("volume_max_steps", 64))
         scene.cycles.sample_clamp_indirect = 8.0
         if hasattr(scene.cycles, "use_fast_gi"):
             scene.cycles.use_fast_gi = False
@@ -1072,9 +1074,9 @@ def _configure_cycles_for_m3_render(
         scene.cycles.transparent_max_bounces = 8
         scene.cycles.volume_bounces = int(params.get("volume_bounces", 0))
         if hasattr(scene.cycles, "volume_step_rate"):
-            scene.cycles.volume_step_rate = float(params.get("volume_step_rate", 1.25))
+            scene.cycles.volume_step_rate = float(params.get("volume_step_rate", 2.0))
         if hasattr(scene.cycles, "volume_max_steps"):
-            scene.cycles.volume_max_steps = int(params.get("volume_max_steps", 48))
+            scene.cycles.volume_max_steps = int(params.get("volume_max_steps", 24))
         scene.cycles.sample_clamp_indirect = 6.0
         if hasattr(scene.cycles, "use_fast_gi"):
             scene.cycles.use_fast_gi = bool(params.get("use_fast_gi", True))
@@ -1092,11 +1094,11 @@ def _configure_cycles_for_m3_render(
         scene.cycles.glossy_bounces = 3
         scene.cycles.transmission_bounces = 6
         scene.cycles.transparent_max_bounces = 8
-        scene.cycles.volume_bounces = int(params.get("volume_bounces", 1))
+        scene.cycles.volume_bounces = int(params.get("volume_bounces", 0))
         if hasattr(scene.cycles, "volume_step_rate"):
-            scene.cycles.volume_step_rate = float(params.get("volume_step_rate", 0.85))
+            scene.cycles.volume_step_rate = float(params.get("volume_step_rate", 1.35))
         if hasattr(scene.cycles, "volume_max_steps"):
-            scene.cycles.volume_max_steps = int(params.get("volume_max_steps", 64))
+            scene.cycles.volume_max_steps = int(params.get("volume_max_steps", 36))
         scene.cycles.sample_clamp_indirect = 8.0
         if hasattr(scene.cycles, "use_fast_gi"):
             scene.cycles.use_fast_gi = False

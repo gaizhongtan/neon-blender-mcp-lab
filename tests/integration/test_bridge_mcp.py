@@ -635,11 +635,15 @@ async def test_mcp_stdio_full_workflow_tools_resources_prompts_render_exports_se
         assert traversal_res.is_error is True
         assert json.loads(traversal_res.content[0].text)["error_code"] == "PATH_VIOLATION"
 
-        m3_stub_res = await client.call_tool(
+        m3_res = await client.call_tool(
             "build_elements_lab", {"preset": "animated_20shot", "reset_scene": False}
         )
-        assert m3_stub_res.is_error is True
-        assert json.loads(m3_stub_res.content[0].text)["error_code"] == "SCENE_BUILDER_NOT_INSTALLED"
+        if (Path(__file__).resolve().parents[2] / "scene_builder" / "assemble.py").is_file():
+            assert m3_res.is_error is False
+            assert m3_res.structured_content["built"] is True
+        else:
+            assert m3_res.is_error is True
+            assert json.loads(m3_res.content[0].text)["error_code"] == "SCENE_BUILDER_NOT_INSTALLED"
 
         # 8. Live bpy API introspection via MCP
         inspect_res = await client.call_tool("inspect_bpy_api", {"symbol": "bpy.types.CompositorNodeGlare"})

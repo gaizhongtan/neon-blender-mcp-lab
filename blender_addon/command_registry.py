@@ -2483,11 +2483,20 @@ def _cmd_export_scene(params: dict[str, Any]) -> dict[str, Any]:
                 ("export_image_webp_fallback", False),
                 ("export_unused_images", False),
                 ("export_unused_textures", False),
+                ("export_animations", True),
                 ("will_save_settings", False),
             ):
                 if key in gltf_props:
                     gltf_kwargs[key] = val
-            bpy.ops.export_scene.gltf(**gltf_kwargs)
+            proxy_cm: Any = contextlib.nullcontext()
+            try:
+                from scene_builder.vfx import temporary_gltf_vfx_proxies  # type: ignore[import-not-found]
+
+                proxy_cm = temporary_gltf_vfx_proxies(bpy)
+            except Exception:
+                proxy_cm = contextlib.nullcontext()
+            with proxy_cm:
+                bpy.ops.export_scene.gltf(**gltf_kwargs)
         elif fmt == "blend":
             bpy.ops.wm.save_as_mainfile(filepath=output_path, copy=True)
         elif fmt == "obj":

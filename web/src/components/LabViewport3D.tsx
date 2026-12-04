@@ -388,6 +388,8 @@ export function LabViewport3D({
   const stationsRef = useRef<Record<ElementId, StationState>>(stations);
   const bloomEnabledRef = useRef<boolean>(bloomEnabled);
   const activeCameraRef = useRef<string>(activeCamera);
+  const glbUrlRef = useRef<string | null>(glbUrl);
+  const glbRevisionRef = useRef<number>(glbRevision);
 
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [contextLost, setContextLost] = useState(false);
@@ -411,6 +413,8 @@ export function LabViewport3D({
   }, [activeCamera, resetSignal]);
 
   useEffect(() => {
+    glbUrlRef.current = glbUrl;
+    glbRevisionRef.current = glbRevision;
     loadGlbRef.current?.(glbUrl, glbRevision);
   }, [glbUrl, glbRevision]);
 
@@ -422,10 +426,16 @@ export function LabViewport3D({
     const container = containerRef.current;
     if (!container) return;
 
-    // Create canvas imperatively inside effect to avoid React StrictMode stale WebGL context collisions.
-    const canvas = document.createElement('canvas');
-    canvas.className = 'lab-webgl-canvas';
-    canvas.setAttribute('aria-label', 'Interactive Three.js 3D Dark Laboratory Viewport');
+    let disposed = false;
+    let innerCleanup: (() => void) | null = null;
+
+    const bootViewport = (): (() => void) | null => {
+      if (disposed) return null;
+
+      // Create canvas imperatively inside effect to avoid React StrictMode stale WebGL context collisions.
+      const canvas = document.createElement('canvas');
+      canvas.className = 'lab-webgl-canvas';
+      canvas.setAttribute('aria-label', 'Interactive Three.js 3D Dark Laboratory Viewport');
 
     const ctxOpts: WebGLContextAttributes = {
       alpha: false,
@@ -446,7 +456,7 @@ export function LabViewport3D({
     if (!gl) {
       setWebglUnavailable(true);
       setAssetMode('schematic');
-      return;
+      return null;
     }
 
     setWebglUnavailable(false);
@@ -466,7 +476,7 @@ export function LabViewport3D({
       canvas.remove();
       setWebglUnavailable(true);
       setAssetMode('schematic');
-      return;
+      return null;
     }
 
     let rendererInfo = '';
@@ -488,15 +498,23 @@ export function LabViewport3D({
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    if ('transmissionResolutionScale' in renderer) {
+      (renderer as THREE.WebGLRenderer & { transmissionResolutionScale: number }).transmissionResolutionScale =
+        isSoftwareRenderer ? 0.25 : 0.75;
+    }
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#06080e');
     scene.fog = new THREE.FogExp2('#06080e', 0.14);
 
-    // W3: Attach lightweight dark-studio PMREM environment so metals & borosilicate glass catch crisp specular highlights
-    const envRT = createDarkLabEnvironment(renderer);
+    // W3: Attach dark-studio PMREM environment on hardware GPUs; on software WebGL (SwiftShader)
+    // use a lightweight HemisphereLight so initial mount never freezes main-thread /api/scene hydration.
+    const envRT = !isSoftwareRenderer ? createDarkLabEnvironment(renderer) : null;
     if (envRT) {
       scene.environment = envRT.texture;
+    } else if (isSoftwareRenderer) {
+      const hemi = new THREE.HemisphereLight('#b8ccf0', '#181c26', 0.85);
+      scene.add(hemi);
     }
 
     const initialPreset = getCameraPreset(activeCameraRef.current);
@@ -517,35 +535,38 @@ export function LabViewport3D({
     controls.target.copy(blToThree(initialPreset.target));
     controls.update();
 
-    // Post-processing composer (RenderPass -> half-res UnrealBloomPass -> OutputPass) with graceful fallback
+    // Post-processing composer (RenderPass -> half-res UnrealBloomPass -> OutputPass) on hardware GPUs;
+    // software rasterizers (SwiftShader/llvmpipe) render directly to keep main-thread & screenshot latency responsive.
     let composer: EffectComposer | null = null;
     let bloomPass: UnrealBloomPass | null = null;
     let outputPass: OutputPass | null = null;
-    try {
-      composer = new EffectComposer(renderer);
-      const renderPass = new RenderPass(scene, camera);
-      bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(Math.max(128, Math.floor(initialW / 2)), Math.max(128, Math.floor(initialH / 2))),
-        0.34,
-        0.32,
-        0.85
-      );
-      outputPass = new OutputPass();
-      composer.addPass(renderPass);
-      composer.addPass(bloomPass);
-      composer.addPass(outputPass);
-    } catch {
-      if (outputPass) {
-        outputPass.dispose();
-        outputPass = null;
-      }
-      if (bloomPass) {
-        bloomPass.dispose();
-        bloomPass = null;
-      }
-      if (composer) {
-        composer.dispose();
-        composer = null;
+    if (!isSoftwareRenderer) {
+      try {
+        composer = new EffectComposer(renderer);
+        const renderPass = new RenderPass(scene, camera);
+        bloomPass = new UnrealBloomPass(
+          new THREE.Vector2(Math.max(128, Math.floor(initialW / 2)), Math.max(128, Math.floor(initialH / 2))),
+          0.34,
+          0.32,
+          0.85
+        );
+        outputPass = new OutputPass();
+        composer.addPass(renderPass);
+        composer.addPass(bloomPass);
+        composer.addPass(outputPass);
+      } catch {
+        if (outputPass) {
+          outputPass.dispose();
+          outputPass = null;
+        }
+        if (bloomPass) {
+          bloomPass.dispose();
+          bloomPass = null;
+        }
+        if (composer) {
+          composer.dispose();
+          composer = null;
+        }
       }
     }
 
@@ -698,8 +719,8 @@ export function LabViewport3D({
     };
 
     loadGlbRef.current = loadGlb;
-    if (glbUrl) {
-      loadGlb(glbUrl, glbRevision);
+    if (glbUrlRef.current) {
+      loadGlb(glbUrlRef.current, glbRevisionRef.current);
     }
 
     let isContextLost = false;
@@ -746,14 +767,16 @@ export function LabViewport3D({
     resizeObserver.observe(container);
 
     let rafId = 0;
+    let initTimerId = 0;
     let prevMs = performance.now();
+    let lastRenderEndMs = 0;
     const startMs = prevMs;
-    const minFrameMs = isSoftwareRenderer ? 65 : 0;
+    const minIdleMs = isSoftwareRenderer ? 450 : 0;
 
     const animate = (nowMs: number) => {
       rafId = window.requestAnimationFrame(animate);
       if (isContextLost || isTabHidden) return;
-      if (minFrameMs > 0 && nowMs - prevMs < minFrameMs) return;
+      if (minIdleMs > 0 && nowMs - lastRenderEndMs < minIdleMs) return;
 
       const dtSec = Math.min((nowMs - prevMs) / 1000, 0.1);
       prevMs = nowMs;
@@ -902,18 +925,30 @@ export function LabViewport3D({
       } else {
         renderer.render(scene, camera);
       }
+      lastRenderEndMs = performance.now();
     };
 
-    // Render first frame synchronously so initial paint & snapshots are never blank
-    procedural.update(stationsRef.current, 0, 0.016);
-    if (composer && bloomEnabledRef.current) {
-      composer.render();
+    // Render first frame synchronously on hardware GPUs; on software WebGL (SwiftShader), yield
+    // 80ms first so App.tsx finishes /api/health + /api/scene hydration before shader compilation.
+    const paintInitialFrame = () => {
+      procedural.update(stationsRef.current, 0, 0.016);
+      if (composer && bloomEnabledRef.current) {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
+      lastRenderEndMs = performance.now();
+      rafId = window.requestAnimationFrame(animate);
+    };
+
+    if (isSoftwareRenderer) {
+      initTimerId = window.setTimeout(paintInitialFrame, 80);
     } else {
-      renderer.render(scene, camera);
+      paintInitialFrame();
     }
-    rafId = window.requestAnimationFrame(animate);
 
     return () => {
+      if (initTimerId) window.clearTimeout(initTimerId);
       window.cancelAnimationFrame(rafId);
       triggerCameraRef.current = null;
       loadGlbRef.current = null;
@@ -940,6 +975,24 @@ export function LabViewport3D({
       if (composer) composer.dispose();
       renderer.dispose();
       canvas.remove();
+    };
+    };
+
+    // Defer heavy WebGL/SwiftShader bootstrap by 120ms so parent App.tsx completes /api/health
+    // and /api/scene hydration (mounting <video>, hero plates & MCP tools) before software GL compiles shaders.
+    const bootTimer = window.setTimeout(() => {
+      if (!disposed) {
+        innerCleanup = bootViewport();
+      }
+    }, 120);
+
+    return () => {
+      disposed = true;
+      window.clearTimeout(bootTimer);
+      if (innerCleanup) {
+        innerCleanup();
+        innerCleanup = null;
+      }
     };
   }, []);
 

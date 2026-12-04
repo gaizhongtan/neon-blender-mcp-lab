@@ -96,7 +96,7 @@ CAMERA_PRESETS: tuple[str, ...] = (
 )
 
 _SAFE_CAMERA_RE = r"^[A-Za-z0-9][A-Za-z0-9_.-]*$"
-_SAFE_OUTPUT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_./-]*$")
+_SAFE_OUTPUT_NAME_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_./-]*$")
 
 
 def utc_now_iso() -> str:

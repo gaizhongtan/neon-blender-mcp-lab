@@ -153,7 +153,6 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     nt.links.new(tex_alb.outputs["Color"], bsdf.inputs["Base Color"])
     nt.links.new(tex_orm.outputs["Color"], sep.inputs["Color"])
     nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
-    nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
     _add_noise_bump(nt, bsdf, scale=180.0, detail=6.0, strength=0.018, distance=0.0004)
     mats[mat.name] = mat
 
@@ -449,8 +448,8 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     )
     mats[mat.name] = mat
 
-    # 15 & 16. Mat_Plaque_Argon & Mat_Plaque_Neon — FreeType silkscreen + packed ORM micro-wear
-    plaque_orm_img = bl_images["plaque_orm"]
+    # 15 & 16. Mat_Plaque_Argon & Mat_Plaque_Neon — FreeType silkscreen + distinct procedural micro-wear
+    bl_images["plaque_orm"].use_fake_user = True
     for ch_key, mat_name in (("argon", "Mat_Plaque_Argon"), ("neon", "Mat_Plaque_Neon")):
         mat, nt, bsdf = _new_material(mat_name)
         _set_bsdf(
@@ -467,15 +466,25 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
         tc = nt.nodes.new("ShaderNodeTexCoord")
         tc.location = (-780, 120)
         tex_p = _add_image_node(nt, bl_images[f"plaque_{ch_key}"], location=(-460, 220), extension="CLIP")
-        tex_p_orm = _add_image_node(nt, plaque_orm_img, location=(-460, -40), extension="CLIP")
-        sep_p = nt.nodes.new("ShaderNodeSeparateColor")
-        sep_p.location = (-180, -40)
         nt.links.new(tc.outputs["UV"], tex_p.inputs["Vector"])
-        nt.links.new(tc.outputs["UV"], tex_p_orm.inputs["Vector"])
         nt.links.new(tex_p.outputs["Color"], bsdf.inputs["Base Color"])
-        nt.links.new(tex_p_orm.outputs["Color"], sep_p.inputs["Color"])
-        nt.links.new(sep_p.outputs["Green"], bsdf.inputs["Roughness"])
-        nt.links.new(sep_p.outputs["Blue"], bsdf.inputs["Metallic"])
+
+        wear_noise = nt.nodes.new("ShaderNodeTexNoise")
+        wear_noise.location = (-460, -40)
+        wear_noise.inputs["Scale"].default_value = 32.0 if ch_key == "argon" else 37.0
+        wear_noise.inputs["Detail"].default_value = 6.0
+        wear_noise.inputs["Roughness"].default_value = 0.65
+        nt.links.new(tc.outputs["Object"], wear_noise.inputs["Vector"])
+
+        wear_mr = nt.nodes.new("ShaderNodeMapRange")
+        wear_mr.location = (-200, -40)
+        wear_mr.inputs["From Min"].default_value = 0.25
+        wear_mr.inputs["From Max"].default_value = 0.78
+        wear_mr.inputs["To Min"].default_value = 0.24
+        wear_mr.inputs["To Max"].default_value = 0.44
+        nt.links.new(wear_noise.outputs["Fac"], wear_mr.inputs["Value"])
+        nt.links.new(wear_mr.outputs["Result"], bsdf.inputs["Roughness"])
+
         _add_noise_bump(nt, bsdf, scale=280.0, detail=6.0, strength=0.022, distance=0.00015)
         mats[mat.name] = mat
 
@@ -499,7 +508,7 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     _set_bsdf(
         bsdf,
         **{
-            "Base Color": (0.22, 0.025, 0.028, 1.0),
+            "Base Color": (0.085, 0.014, 0.016, 1.0),
             "Metallic": 0.0,
             "Roughness": 0.10,
             "IOR": 1.54,
@@ -583,10 +592,10 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     # Facing=0 (looking straight into crystal core) -> electric amethyst; Facing=1 (grazing bevel) -> dark royal violet
     ramp_a.color_ramp.elements[0].position = 0.0
     ramp_a.color_ramp.elements[0].color = (0.48, 0.16, 1.00, 1.0)
-    mid_a = ramp_a.color_ramp.elements.new(0.42)
-    mid_a.color = (0.16, 0.032, 0.68, 1.0)
     ramp_a.color_ramp.elements[1].position = 1.0
     ramp_a.color_ramp.elements[1].color = (0.018, 0.004, 0.085, 1.0)
+    mid_a = ramp_a.color_ramp.elements.new(0.42)
+    mid_a.color = (0.16, 0.032, 0.68, 1.0)
     nt.links.new(lw_a.outputs["Facing"], ramp_a.inputs["Fac"])
     nt.links.new(ramp_a.outputs["Color"], bsdf.inputs["Emission Color"])
     vabs_a = nt.nodes.new("ShaderNodeVolumeAbsorption")
@@ -621,10 +630,10 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     ramp_r.location = (-280, -140)
     ramp_r.color_ramp.elements[0].position = 0.0
     ramp_r.color_ramp.elements[0].color = (1.00, 0.12, 0.022, 1.0)
-    mid_r = ramp_r.color_ramp.elements.new(0.42)
-    mid_r.color = (0.72, 0.018, 0.005, 1.0)
     ramp_r.color_ramp.elements[1].position = 1.0
     ramp_r.color_ramp.elements[1].color = (0.085, 0.002, 0.001, 1.0)
+    mid_r = ramp_r.color_ramp.elements.new(0.42)
+    mid_r.color = (0.72, 0.018, 0.005, 1.0)
     nt.links.new(lw_r.outputs["Facing"], ramp_r.inputs["Fac"])
     nt.links.new(ramp_r.outputs["Color"], bsdf.inputs["Emission Color"])
     vabs_r = nt.nodes.new("ShaderNodeVolumeAbsorption")

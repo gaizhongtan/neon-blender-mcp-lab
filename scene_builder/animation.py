@@ -65,8 +65,8 @@ DEFAULT_RAW_LENS_MM: float = 50.0
 NAMED_CAMERA_PRESETS: dict[str, dict[str, Any]] = {
     "hero_wide": {
         "object_name": "Cam_Hero_Wide",
-        "location": [0.000, -2.620, 0.450],
-        "target": [0.000, 0.020, 0.215],
+        "location": [0.000, -2.220, 0.385],
+        "target": [0.000, 0.020, 0.235],
         "lens_mm": 42.0,
         "dof_fstop": 5.6,
     },
@@ -79,8 +79,8 @@ NAMED_CAMERA_PRESETS: dict[str, dict[str, Any]] = {
     },
     "argon_closeup": {
         "object_name": "Cam_Argon_Closeup",
-        "location": [-0.540, -1.240, 0.270],
-        "target": [-0.540, 0.000, 0.215],
+        "location": [-0.720, -0.940, 0.255],
+        "target": [-0.500, 0.000, 0.215],
         "lens_mm": 65.0,
         "dof_fstop": 2.8,
     },
@@ -100,8 +100,8 @@ NAMED_CAMERA_PRESETS: dict[str, dict[str, Any]] = {
     },
     "neon_closeup": {
         "object_name": "Cam_Neon_Closeup",
-        "location": [0.540, -1.240, 0.270],
-        "target": [0.540, 0.000, 0.215],
+        "location": [0.720, -0.940, 0.255],
+        "target": [0.500, 0.000, 0.215],
         "lens_mm": 65.0,
         "dof_fstop": 2.8,
     },
@@ -1224,6 +1224,20 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
                 (FRAME_END, 5.2, "CONSTANT"),
             ],
         )
+    l_psu_ar = bpy.data.objects.get("Light_Argon_PSU_Spill")
+    if l_psu_ar is not None and l_psu_ar.data is not None:
+        _keyframe_scalar_prop(
+            l_psu_ar.data,
+            l_psu_ar.data,
+            "energy",
+            [
+                (0, 0.0, "CONSTANT"),
+                (79, 0.0, "CONSTANT"),
+                (80, 1.0, "BEZIER"),
+                (92, 2.6, "CONSTANT"),
+                (FRAME_END, 2.6, "CONSTANT"),
+            ],
+        )
 
     # ------------------------------------------------------------------
     # 3. Act 2 — Carbon Volumetric Flame & Smoke (5-frame latency f242..f246 -> erupt f247!)
@@ -1556,6 +1570,20 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
                 (540, 2.5, "BEZIER"),
                 (552, 5.8, "CONSTANT"),
                 (FRAME_END, 5.8, "CONSTANT"),
+            ],
+        )
+    l_psu_ne = bpy.data.objects.get("Light_Neon_PSU_Spill")
+    if l_psu_ne is not None and l_psu_ne.data is not None:
+        _keyframe_scalar_prop(
+            l_psu_ne.data,
+            l_psu_ne.data,
+            "energy",
+            [
+                (0, 0.0, "CONSTANT"),
+                (537, 0.0, "CONSTANT"),
+                (540, 1.1, "BEZIER"),
+                (552, 2.6, "CONSTANT"),
+                (FRAME_END, 2.6, "CONSTANT"),
             ],
         )
 

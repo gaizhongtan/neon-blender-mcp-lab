@@ -490,6 +490,10 @@ def run_render_film(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     frame_indices = list(range(frame_start, frame_end + 1, frame_step))
+    force_ranges: list[tuple[int, int]] = []
+    for rng in job.get("force_rerender_ranges") or []:
+        if isinstance(rng, (list, tuple)) and len(rng) == 2:
+            force_ranges.append((int(rng[0]), int(rng[1])))
     total_3d = len(frame_indices)
     rendered_now = 0
     skipped_cached = 0
@@ -498,7 +502,8 @@ def run_render_film(
     for seq_idx, f_num in enumerate(frame_indices):
         out_idx = seq_idx if (frame_step > 1 or frame_start != 0) else f_num
         target = frames_dir / f"frame_{out_idx:04d}.png"
-        if resume and target.is_file() and target.stat().st_size > 1024:
+        force_rerender = any(lo <= f_num <= hi for lo, hi in force_ranges)
+        if resume and not force_rerender and target.is_file() and target.stat().st_size > 1024:
             dims = _png_dimensions(target)
             if dims == (width, height):
                 skipped_cached += 1

@@ -65,6 +65,10 @@ def pytest_configure(config: pytest.Config) -> None:
         "markers",
         "tier4: Tier 4 full real-world acceptance scenario E2E workloads.",
     )
+    config.addinivalue_line(
+        "markers",
+        "tier5: Tier 5 adversarial security hardening & Survey-3 gap verification tests.",
+    )
 
 
 # =============================================================================
