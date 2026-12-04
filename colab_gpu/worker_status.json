@@ -1,15 +1,15 @@
 {
   "state": "idle",
-  "updated_at": "2026-12-04T13:46:28Z",
+  "updated_at": "2026-12-04T14:36:43Z",
   "branch": "gpu-render",
   "cache_root": "/content/neon_blender_gpu_cache",
-  "cpu_count": 2,
+  "cpu_count": 12,
   "nvidia": {
     "available": true,
     "gpus": [
       {
-        "name": "Tesla T4",
-        "vram_mb": 15360,
+        "name": "NVIDIA L4",
+        "vram_mb": 23034,
         "driver": "580.82.07"
       }
     ]
@@ -20,7 +20,7 @@
     "compute_backend": "OPTIX",
     "enabled_devices": [
       {
-        "name": "Tesla T4",
+        "name": "NVIDIA L4",
         "type": "OPTIX"
       }
     ],
@@ -33,6 +33,6 @@
   },
   "current_job": null,
   "progress": null,
-  "last_completed_job": "job_000_t4_bench",
+  "last_completed_job": null,
   "error": null
 }
