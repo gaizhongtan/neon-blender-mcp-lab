@@ -251,6 +251,28 @@ def _trusted_artifacts_roots() -> list[str]:
     return [os.path.realpath(str(Path(__file__).resolve().parent.parent / "artifacts"))]
 
 
+def _reject_blender_relative_path(raw_path: Any, context: str) -> None:
+    """Reject Blender ``//`` relative-path prefixes and backslash ``\\`` path separators.
+
+    POSIX ``os.path.abspath`` preserves leading ``//`` (which Blender resolves relative to
+    ``bpy.data.filepath``), and Blender's C render-output path normalizer converts ``\\`` to
+    ``/`` and collapses ``..`` segments after Python's POSIX path and symlink guards run.
+    Preserves existing ``ERROR_INVALID_PARAMS`` / empty-path handling for non-string, empty,
+    or whitespace-only values.
+    """
+    if isinstance(raw_path, str):
+        if "\\" in raw_path:
+            raise CommandError(
+                ERROR_SANDBOX_VIOLATION,
+                f"Backslash path separator is forbidden for {context}: {raw_path!r}",
+            )
+        if raw_path.startswith("//") or raw_path.strip().startswith("//"):
+            raise CommandError(
+                ERROR_SANDBOX_VIOLATION,
+                f"Blender-relative '//' path is forbidden for {context}: {raw_path!r}",
+            )
+
+
 _SAFE_FRAME_FORMAT_SPEC_RE = re.compile(r"\A0?[0-9]{0,2}[doxX]?\Z", re.ASCII)
 _MAX_SEQUENCE_PATTERN_SAMPLE_LEN = 200
 _MAX_SEQUENCE_FILENAME_LEN = 255
@@ -454,10 +476,12 @@ def _suppress_timeline_marker_cameras(scene: Any):
 
 
 def _assert_safe_sequence_output_dir(output_dir: Any) -> str:
+    _reject_blender_relative_path(output_dir, "render_sequence output_dir")
     if not isinstance(output_dir, str) or not output_dir.strip():
         raise CommandError(ERROR_SANDBOX_VIOLATION, "'output_dir' must be a non-empty path")
     if (
-        "\x00" in output_dir
+        "\\" in output_dir
+        or "\x00" in output_dir
         or "\r" in output_dir
         or "\n" in output_dir
         or any(ord(ch) < 32 or ord(ch) == 127 for ch in output_dir)
@@ -465,6 +489,7 @@ def _assert_safe_sequence_output_dir(output_dir: Any) -> str:
         raise CommandError(ERROR_SANDBOX_VIOLATION, f"Unsafe 'output_dir': {output_dir!r}")
 
     abs_dir = os.path.abspath(output_dir)
+    _reject_blender_relative_path(abs_dir, "render_sequence output_dir")
     if os.path.islink(abs_dir) or _has_symlink_loop_at(abs_dir):
         raise CommandError(
             ERROR_SANDBOX_VIOLATION,
@@ -504,6 +529,8 @@ def _assert_safe_sequence_output_dir(output_dir: Any) -> str:
 
 def _resolve_safe_sequence_frame_path(real_out_dir: str, fname: Any) -> str:
     """Defense-in-depth per-frame filename & path-jail confinement inside ``real_out_dir``."""
+    _reject_blender_relative_path(real_out_dir, "render_sequence output_dir")
+    _reject_blender_relative_path(fname, "render_sequence frame")
     if (
         not isinstance(fname, str)
         or not fname
@@ -537,6 +564,7 @@ def _resolve_safe_sequence_frame_path(real_out_dir: str, fname: Any) -> str:
         frame_path,
         "render_sequence frame",
     )
+    _reject_blender_relative_path(safe_path, "render_sequence frame")
     if os.path.islink(safe_path) or _has_symlink_loop_at(safe_path):
         raise CommandError(
             ERROR_SANDBOX_VIOLATION,
@@ -1094,6 +1122,12 @@ def _render_still_m3(
     default_glare_quality: str,
 ) -> dict[str, Any]:
     """Render a still preserving M3's ``LabCompositor`` (Fog Glow + FadeToBlack) AND M1 security."""
+    render_ctx = "render_final" if is_final else "render_preview"
+    raw_output_path = params.get("output_path")
+    _reject_blender_relative_path(raw_output_path, render_ctx)
+    if isinstance(raw_output_path, str) and raw_output_path.strip():
+        _reject_blender_relative_path(os.path.abspath(raw_output_path), render_ctx)
+
     import bpy
 
     scene = bpy.context.scene
@@ -1168,6 +1202,8 @@ def _render_still_m3(
     if not isinstance(output_path, str) or not output_path.strip():
         raise CommandError(ERROR_INVALID_PARAMS, "'output_path' must be provided")
     output_path, output_dir = _assert_safe_output_path_pre_mkdir(output_path, "render output")
+    _reject_blender_relative_path(output_path, "render output")
+    _reject_blender_relative_path(output_dir, "render output directory")
     os.makedirs(output_dir, exist_ok=True)
     real_output_dir = os.path.realpath(output_dir)
     _assert_no_escaping_symlinks_in_dir(
@@ -1392,7 +1428,11 @@ def _cmd_render_final_m3(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def _cmd_export_scene_m3(params: dict[str, Any]) -> dict[str, Any]:
-    """Delegate directly to M1's hardened export handler (100% security & glTF parity)."""
+    """Delegate directly to M1's hardened export handler after rejecting Blender ``//`` and ``\\`` paths."""
+    raw_output_path = params.get("output_path")
+    _reject_blender_relative_path(raw_output_path, "export_scene")
+    if isinstance(raw_output_path, str) and raw_output_path.strip():
+        _reject_blender_relative_path(os.path.abspath(raw_output_path), "export_scene")
     return _m1_export_scene(params)
 
 

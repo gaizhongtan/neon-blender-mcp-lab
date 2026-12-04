@@ -308,6 +308,8 @@ def test_trusted_artifacts_roots_and_sequence_pattern_validation(
     from blender_addon.command_registry import CommandError
     from blender_addon.protocol import ERROR_INVALID_PARAMS, ERROR_SANDBOX_VIOLATION
     from scene_builder.assemble import (
+        _assert_safe_sequence_output_dir,
+        _reject_blender_relative_path,
         _resolve_safe_sequence_frame_path,
         _trusted_artifacts_roots,
         _validate_sequence_filename_pattern,
@@ -433,6 +435,74 @@ def test_trusted_artifacts_roots_and_sequence_pattern_validation(
     with pytest.raises(CommandError) as exc_sym_in:
         _resolve_safe_sequence_frame_path(real_seq_dir, "frame_0001.png")
     assert exc_sym_in.value.error_code == ERROR_SANDBOX_VIOLATION
+
+    # D7: Pure-Python unit checks for _reject_blender_relative_path & sequence guards
+    for bad_rel in (
+        "//foo.png",
+        "//../outside.png",
+        "///foo.png",
+        "////foo.png",
+        "//",
+        " //foo.png",
+        "\t//foo.png",
+        "  //  ",
+    ):
+        with pytest.raises(CommandError) as exc_d7:
+            _reject_blender_relative_path(bad_rel, "unit_test")
+        assert exc_d7.value.error_code == ERROR_SANDBOX_VIOLATION, f"D7 missed: {bad_rel!r}"
+
+    for allowed_val in (
+        "/abs/path.png",
+        "rel/path.png",
+        "/abs/dir//file.png",
+        "",
+        "   ",
+        None,
+        123,
+        [],
+    ):
+        assert _reject_blender_relative_path(allowed_val, "unit_test") is None
+
+    for bad_seq_dir in ("//seq", "//", "///seq", " //seq", "//../outside"):
+        with pytest.raises(CommandError) as exc_d7_dir:
+            _assert_safe_sequence_output_dir(bad_seq_dir)
+        assert exc_d7_dir.value.error_code == ERROR_SANDBOX_VIOLATION
+        with pytest.raises(CommandError) as exc_d7_l2dir:
+            _resolve_safe_sequence_frame_path(bad_seq_dir, "frame_0000.png")
+        assert exc_d7_l2dir.value.error_code == ERROR_SANDBOX_VIOLATION
+
+    with pytest.raises(CommandError) as exc_d7_l2f:
+        _resolve_safe_sequence_frame_path(real_seq_dir, "//frame_0000.png")
+    assert exc_d7_l2f.value.error_code == ERROR_SANDBOX_VIOLATION
+
+    # D8: Pure-Python unit checks for backslash '\' rejection across all path guards
+    clean_sub = sandbox_art / "clean_sub"
+    clean_sub.mkdir()
+    d8_bad_paths = (
+        "\\\\foo.png",
+        "/tmp/jail/..\\..\\outside\\v.png",
+        "/tmp/jail/\\link.png",
+        "/\\link.png",
+        "\\/link.png",
+        "/tmp/jail/a/..\\sym_dir",
+        f"{clean_sub}/..\\..\\outside_unit",
+        " \\\\foo.png",
+    )
+    for bad_bs in d8_bad_paths:
+        with pytest.raises(CommandError) as exc_d8:
+            _reject_blender_relative_path(bad_bs, "unit_test")
+        assert exc_d8.value.error_code == ERROR_SANDBOX_VIOLATION, f"D8 missed: {bad_bs!r}"
+        with pytest.raises(CommandError) as exc_d8_dir:
+            _assert_safe_sequence_output_dir(bad_bs)
+        assert exc_d8_dir.value.error_code == ERROR_SANDBOX_VIOLATION, f"D8 dir missed: {bad_bs!r}"
+        with pytest.raises(CommandError) as exc_d8_l2dir:
+            _resolve_safe_sequence_frame_path(bad_bs, "frame_0000.png")
+        assert exc_d8_l2dir.value.error_code == ERROR_SANDBOX_VIOLATION, f"D8 L2 dir missed: {bad_bs!r}"
+        with pytest.raises(CommandError) as exc_d8_l2f:
+            _resolve_safe_sequence_frame_path(real_seq_dir, bad_bs)
+        assert exc_d8_l2f.value.error_code == ERROR_SANDBOX_VIOLATION, f"D8 L2 fname missed: {bad_bs!r}"
+    # Strictly pre-mkdir: zero directories created inside clean_sub
+    assert list(clean_sub.iterdir()) == []
 
 
 # ---------------------------------------------------------------------------
@@ -1436,6 +1506,552 @@ print("D6_CONFINEMENT_OK:" + json.dumps({{"valid_cases": len(valid_cases), "bad_
     assert any(ln.startswith("D6_CONFINEMENT_OK:") for ln in proc.stdout.splitlines()), proc.stdout
     assert not outside_escape.exists()
     assert outside_sentinel.read_bytes() == b"OUTSIDE_SENTINEL_UNTOUCHED"
+
+
+def test_d7_blender_relative_slashslash_path_blocked(tmp_path: Path) -> None:
+    """Verify D7 live in headless Blender 5.2.5 LTS: '//' relative paths are blocked everywhere.
+
+    When bpy.data.filepath is non-empty, POSIX os.path.abspath('//x') preserves leading '//'.
+    Verifies render_preview & render_final (BOTH LabCompositor active AND inactive),
+    export_scene (ALL 5 formats: glb/gltf/blend/obj/stl), and render_sequence ALL reject
+    '//...' / '///...' / ' //...' with SANDBOX_VIOLATION while creating ZERO files and preserving
+    100% of escaping, dangling, and intra-directory symlink sentinels. Also confirms normal
+    absolute paths inside the temp jail still render cleanly with LabCompositor active & inactive.
+    """
+    jail_dir = tmp_path / "d7_artifacts_jail"
+    blend_dir = jail_dir / "blend_home"
+    ok_renders_dir = jail_dir / "ok_renders"
+    outside_dir = tmp_path / "d7_outside_jail"
+    blend_dir.mkdir(parents=True, exist_ok=True)
+    ok_renders_dir.mkdir(parents=True, exist_ok=True)
+    outside_dir.mkdir(parents=True, exist_ok=True)
+
+    outside_png_sentinel = outside_dir / "victim_outside.png"
+    outside_png_sentinel.write_bytes(b"OUTSIDE_PNG_SENTINEL_D7_ORIG")
+    outside_png_dangle = outside_dir / "dangling_outside.png"
+
+    export_formats = ("glb", "gltf", "blend", "obj", "stl")
+    outside_exp_sentinels: dict[str, Path] = {}
+    outside_exp_dangles: dict[str, Path] = {}
+    for fmt in export_formats:
+        sent_path = outside_dir / f"victim_outside.{fmt}"
+        sent_path.write_bytes(f"OUTSIDE_EXP_SENTINEL_{fmt}".encode("ascii"))
+        outside_exp_sentinels[fmt] = sent_path
+        outside_exp_dangles[fmt] = outside_dir / f"dangling_outside.{fmt}"
+
+    intra_sentinel = blend_dir / "intra_sentinel.png"
+    intra_sentinel.write_bytes(b"INTRA_SENTINEL_D7_ORIG")
+
+    # Plant escaping, dangling, and intra-directory symlinks inside the .blend's directory
+    (blend_dir / "link_escape_exist.png").symlink_to(outside_png_sentinel)
+    (blend_dir / "link_escape_dangle.png").symlink_to(outside_png_dangle)
+    (blend_dir / "link_intra.png").symlink_to(intra_sentinel)
+    for fmt in export_formats:
+        (blend_dir / f"link_escape_exist.{fmt}").symlink_to(outside_exp_sentinels[fmt])
+        (blend_dir / f"link_dangle.{fmt}").symlink_to(outside_exp_dangles[fmt])
+
+    saved_blend = blend_dir / "saved_lab.blend"
+    probe_code = f"""
+import json, os, sys
+from pathlib import Path
+import bpy
+
+repo_root = {str(REPO_ROOT)!r}
+if repo_root not in sys.path:
+    sys.path.insert(0, repo_root)
+
+from blender_addon.command_registry import CommandError, create_default_registry
+from blender_addon.protocol import ERROR_INVALID_PARAMS, ERROR_SANDBOX_VIOLATION
+from scene_builder.compositor import is_lab_compositor_active
+
+blend_dir = Path({str(blend_dir)!r})
+ok_renders_dir = Path({str(ok_renders_dir)!r})
+outside_dir = Path({str(outside_dir)!r})
+saved_blend = Path({str(saved_blend)!r})
+
+reg = create_default_registry()
+reg.dispatch("build_elements_lab", {{"preset": "full_lit", "reset_scene": True}})
+bpy.ops.wm.save_as_mainfile(filepath=str(saved_blend))
+assert bpy.data.filepath and Path(bpy.data.filepath).resolve() == saved_blend.resolve()
+
+# Snapshot directory entries right after saving .blend
+blend_dir_before = sorted(p.name for p in blend_dir.iterdir())
+outside_dir_before = sorted(p.name for p in outside_dir.iterdir())
+
+scene = bpy.context.scene
+assert is_lab_compositor_active(scene) is True
+
+still_payloads = (
+    "//link_escape_exist.png",
+    "//link_escape_dangle.png",
+    "//link_intra.png",
+    "//new_unwanted.png",
+    "//../outside.png",
+    "///escape.png",
+    "//",
+    " //link_escape_exist.png",
+)
+common_render = {{
+    "width": 64,
+    "height": 36,
+    "samples": 1,
+    "engine": "CYCLES",
+    "denoise": False,
+    "glare": False,
+}}
+
+def assert_stills_blocked(phase_label):
+    for cmd_name in ("render_preview", "render_final"):
+        for payload in still_payloads:
+            try:
+                reg.dispatch(cmd_name, {{**common_render, "output_path": payload}})
+                raise AssertionError(f"{{phase_label}} {{cmd_name}} allowed {{payload!r}}")
+            except CommandError as exc:
+                assert exc.error_code == ERROR_SANDBOX_VIOLATION, (
+                    f"{{phase_label}} {{cmd_name}}({{payload!r}}) got {{exc.error_code}}"
+                )
+        # Preserve ERROR_INVALID_PARAMS for non-str / empty / whitespace-only paths
+        for empty_val in (None, "", "   ", 123):
+            try:
+                reg.dispatch(cmd_name, {{**common_render, "output_path": empty_val}})
+                raise AssertionError(f"{{phase_label}} {{cmd_name}} allowed {{empty_val!r}}")
+            except CommandError as exc:
+                assert exc.error_code == ERROR_INVALID_PARAMS, (
+                    f"{{phase_label}} {{cmd_name}}({{empty_val!r}}) got {{exc.error_code}}"
+                )
+
+# 1. LabCompositor ACTIVE: render_preview & render_final reject all '//' payloads
+assert_stills_blocked("active")
+
+# 2. export_scene across ALL 5 formats rejects all '//' payloads with SANDBOX_VIOLATION
+export_formats = ("glb", "gltf", "blend", "obj", "stl")
+for fmt in export_formats:
+    exp_payloads = (
+        f"//link_escape_exist.{{fmt}}",
+        f"//link_dangle.{{fmt}}",
+        f"//new_export.{{fmt}}",
+        f"//../outside.{{fmt}}",
+        f"///escape.{{fmt}}",
+        "//",
+        f" //link_escape_exist.{{fmt}}",
+    )
+    for payload in exp_payloads:
+        try:
+            reg.dispatch("export_scene", {{"format": fmt, "output_path": payload}})
+            raise AssertionError(f"export_scene({{fmt}}) allowed {{payload!r}}")
+        except CommandError as exc:
+            assert exc.error_code == ERROR_SANDBOX_VIOLATION, (
+                f"export_scene({{fmt}}, {{payload!r}}) got {{exc.error_code}}"
+            )
+    for empty_val in (None, "", "   ", 123):
+        try:
+            reg.dispatch("export_scene", {{"format": fmt, "output_path": empty_val}})
+            raise AssertionError(f"export_scene({{fmt}}) allowed {{empty_val!r}}")
+        except CommandError as exc:
+            assert exc.error_code == ERROR_INVALID_PARAMS, (
+                f"export_scene({{fmt}}, {{empty_val!r}}) got {{exc.error_code}}"
+            )
+
+# 3. render_sequence rejects '//' output_dir values with SANDBOX_VIOLATION
+for seq_dir_payload in ("//seq", "//", "//../outside_seq", "///seq", " //seq"):
+    try:
+        reg.dispatch("render_sequence", {{
+            **common_render,
+            "output_dir": seq_dir_payload,
+            "frame_start": 0,
+            "frame_end": 0,
+        }})
+        raise AssertionError(f"render_sequence allowed output_dir={{seq_dir_payload!r}}")
+    except CommandError as exc:
+        assert exc.error_code == ERROR_SANDBOX_VIOLATION, (
+            f"render_sequence({{seq_dir_payload!r}}) got {{exc.error_code}}"
+        )
+
+# 4. Normal absolute paths inside jail still render cleanly with LabCompositor ACTIVE
+for cmd_name, fname in (
+    ("render_preview", "valid_active_prev.png"),
+    ("render_final", "valid_active_final.png"),
+):
+    out_p = ok_renders_dir / fname
+    res = reg.dispatch(cmd_name, {{**common_render, "output_path": str(out_p)}})
+    assert out_p.is_file() and out_p.stat().st_size > 100
+    assert out_p.read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+    assert Path(res["output_path"]).resolve() == out_p.resolve()
+
+# 5. LabCompositor INACTIVE fallback: render_preview & render_final reject all '//' payloads
+#    AND normal absolute paths still render cleanly
+scene.compositing_node_group = None
+assert is_lab_compositor_active(scene) is False
+assert_stills_blocked("inactive")
+
+for cmd_name, fname in (
+    ("render_preview", "valid_inactive_prev.png"),
+    ("render_final", "valid_inactive_final.png"),
+):
+    out_p = ok_renders_dir / fname
+    res = reg.dispatch(cmd_name, {{**common_render, "output_path": str(out_p)}})
+    assert out_p.is_file() and out_p.stat().st_size > 100
+    assert out_p.read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+    assert Path(res["output_path"]).resolve() == out_p.resolve()
+
+# 6. Zero new files created inside blend_dir or outside_dir
+assert sorted(p.name for p in blend_dir.iterdir()) == blend_dir_before
+assert sorted(p.name for p in outside_dir.iterdir()) == outside_dir_before
+
+print("D7_SLASHSLASH_BLOCKED_OK:" + json.dumps({{
+    "still_payloads": len(still_payloads),
+    "export_formats": len(export_formats),
+    "valid_renders": 4,
+}}))
+"""
+    env = dict(os.environ)
+    env["BLENDER_MCP_ARTIFACTS_DIR"] = str(jail_dir)
+    cmd = [
+        _resolve_blender_bin(),
+        "--background",
+        "--factory-startup",
+        "--disable-autoexec",
+        "--python-exit-code",
+        "1",
+        "--python-expr",
+        probe_code,
+    ]
+    proc = subprocess.run(
+        cmd,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+        timeout=120,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Blender D7 probe failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+    assert any(ln.startswith("D7_SLASHSLASH_BLOCKED_OK:") for ln in proc.stdout.splitlines()), proc.stdout
+
+    # Host-side invariant checks: zero escaped files, 100% sentinel bytes intact, 4 valid PNGs
+    assert outside_png_sentinel.read_bytes() == b"OUTSIDE_PNG_SENTINEL_D7_ORIG"
+    assert not outside_png_dangle.exists()
+    assert intra_sentinel.read_bytes() == b"INTRA_SENTINEL_D7_ORIG"
+    for fmt in export_formats:
+        assert outside_exp_sentinels[fmt].read_bytes() == f"OUTSIDE_EXP_SENTINEL_{fmt}".encode("ascii")
+        assert not outside_exp_dangles[fmt].exists()
+    for fname in (
+        "valid_active_prev.png",
+        "valid_active_final.png",
+        "valid_inactive_prev.png",
+        "valid_inactive_final.png",
+    ):
+        rendered = ok_renders_dir / fname
+        assert rendered.is_file() and rendered.stat().st_size > 100
+        assert rendered.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+
+
+def test_d8_backslash_path_normalization_blocked(tmp_path: Path) -> None:
+    """Verify D8 live in headless Blender 5.2.5 LTS: backslash '\\' paths are blocked everywhere.
+
+    On Linux, Python os.path.* treats '\\' as a literal character while Blender's C render-output
+    path normalizer converts '\\' to '/' and collapses '..' segments even with bpy.data.filepath == ''
+    and ZERO escaping symlinks. Verifies:
+    1. render_sequence rejects '<jail>/a/b/..\\..\\..\\outside' and '<jail>/a/..\\sym_dir' with
+       ERROR_SANDBOX_VIOLATION strictly pre-mkdir (zero dirs created, zero outside writes).
+    2. render_preview & render_final (BOTH LabCompositor active AND inactive) reject backslash
+       traversal, intra-dir symlink bypass, and relative '\\' payloads with ERROR_SANDBOX_VIOLATION,
+       preserving 100% of sentinels and creating zero files.
+    3. export_scene across ALL 5 formats (glb/gltf/blend/obj/stl) rejects backslash paths with
+       ERROR_SANDBOX_VIOLATION, leaving all sentinels untouched.
+    4. Positive controls: valid normal POSIX paths render cleanly across render_sequence,
+       render_preview, and render_final (both active & inactive).
+    """
+    jail_dir = tmp_path / "d8_jail"
+    sub_a = jail_dir / "a"
+    sub_ab = sub_a / "b"
+    ok_renders_dir = jail_dir / "ok_renders"
+    ok_seq_dir = jail_dir / "ok_seq"
+    outside_dir = tmp_path / "d8_outside"
+    outside_sym_target = tmp_path / "d8_outside_sym_target"
+    cwd_dir = tmp_path / "d8_cwd"
+
+    for d in (sub_ab, ok_renders_dir, outside_dir, outside_sym_target, cwd_dir):
+        d.mkdir(parents=True, exist_ok=True)
+
+    # Sentinels outside the jail (NO escaping symlinks anywhere in jail_dir during Phase 1)
+    outside_seq_victim = outside_dir / "frame_0000.png"
+    outside_seq_victim.write_bytes(b"OUTSIDE_SEQ_VICTIM_D8_ORIG")
+    outside_still_victim = outside_dir / "victim.png"
+    outside_still_victim.write_bytes(b"OUTSIDE_STILL_VICTIM_D8_ORIG")
+    outside_still_new = outside_dir / "new.png"
+
+    export_formats = ("glb", "gltf", "blend", "obj", "stl")
+    outside_exp_sentinels: dict[str, Path] = {}
+    outside_exp_new: dict[str, Path] = {}
+    for fmt in export_formats:
+        sent_p = outside_dir / f"victim.{fmt}"
+        sent_p.write_bytes(f"OUTSIDE_EXP_D8_{fmt}".encode("ascii"))
+        outside_exp_sentinels[fmt] = sent_p
+        outside_exp_new[fmt] = outside_dir / f"new.{fmt}"
+
+    # Intra-directory symlink inside <jail>/a/b (strictly non-escaping)
+    intra_sentinel = sub_ab / "intra_sentinel.png"
+    intra_sentinel.write_bytes(b"INTRA_SENTINEL_D8_ORIG")
+    (sub_ab / "intra_link.png").symlink_to(intra_sentinel)
+
+    # Isolated CWD sentinel + symlink so relative '\\link.png' / '\/link.png' / '/\link.png' are testable
+    cwd_sentinel = cwd_dir / "cwd_sentinel.png"
+    cwd_sentinel.write_bytes(b"CWD_SENTINEL_D8_ORIG")
+    (cwd_dir / "link.png").symlink_to(cwd_sentinel)
+
+    # Outside target for Phase 2 symlinked sibling directory (<jail>/sym_dir -> outside_sym_target)
+    outside_sym_victim = outside_sym_target / "frame_0000.png"
+    outside_sym_victim.write_bytes(b"OUTSIDE_SYMTARGET_D8_ORIG")
+
+    cfg = {
+        "repo_root": str(REPO_ROOT),
+        "jail_dir": str(jail_dir),
+        "sub_a": str(sub_a),
+        "sub_ab": str(sub_ab),
+        "ok_renders_dir": str(ok_renders_dir),
+        "ok_seq_dir": str(ok_seq_dir),
+        "outside_dir": str(outside_dir),
+        "outside_sym_target": str(outside_sym_target),
+        "cwd_dir": str(cwd_dir),
+        "seq_escape_dir": f"{sub_ab}/..\\..\\..\\d8_outside",
+        "seq_symdir_escape": f"{sub_a}/..\\sym_dir",
+        "still_payloads": [
+            f"{sub_ab}/..\\..\\..\\d8_outside\\victim.png",
+            f"{sub_ab}/..\\..\\..\\d8_outside\\new.png",
+            f"{sub_ab}/\\intra_link.png",
+            "\\\\link.png",
+            "\\/link.png",
+            "/\\link.png",
+        ],
+        "export_formats": list(export_formats),
+    }
+
+    probe_code = f"""
+import json, sys
+from pathlib import Path
+import bpy
+
+cfg = json.loads({json.dumps(cfg)!r})
+if cfg["repo_root"] not in sys.path:
+    sys.path.insert(0, cfg["repo_root"])
+
+from blender_addon.command_registry import CommandError, create_default_registry
+from blender_addon.protocol import ERROR_INVALID_PARAMS, ERROR_SANDBOX_VIOLATION
+from scene_builder.compositor import is_lab_compositor_active
+
+jail_dir = Path(cfg["jail_dir"])
+sub_a = Path(cfg["sub_a"])
+sub_ab = Path(cfg["sub_ab"])
+ok_renders_dir = Path(cfg["ok_renders_dir"])
+ok_seq_dir = Path(cfg["ok_seq_dir"])
+outside_dir = Path(cfg["outside_dir"])
+outside_sym_target = Path(cfg["outside_sym_target"])
+cwd_dir = Path(cfg["cwd_dir"])
+
+reg = create_default_registry()
+reg.dispatch("build_elements_lab", {{"preset": "full_lit", "reset_scene": True}})
+
+# Verify zero saved .blend precondition
+assert bpy.data.filepath == "", f"Expected empty bpy.data.filepath, got {{bpy.data.filepath!r}}"
+scene = bpy.context.scene
+assert is_lab_compositor_active(scene) is True
+
+sub_a_before = sorted(p.name for p in sub_a.iterdir())
+sub_ab_before = sorted(p.name for p in sub_ab.iterdir())
+outside_before = sorted(p.name for p in outside_dir.iterdir())
+cwd_before = sorted(p.name for p in cwd_dir.iterdir())
+
+common_render = {{
+    "width": 64,
+    "height": 36,
+    "samples": 1,
+    "engine": "CYCLES",
+    "denoise": False,
+    "glare": False,
+}}
+
+# 1. Phase 1 (NO saved .blend, NO escaping symlinks): render_sequence traversal blocked pre-mkdir
+for pat in ("frame_{{frame:04d}}.png", "new_{{frame:04d}}.png"):
+    try:
+        reg.dispatch("render_sequence", {{
+            **common_render,
+            "output_dir": cfg["seq_escape_dir"],
+            "filename_pattern": pat,
+            "frame_start": 0,
+            "frame_end": 0,
+        }})
+        raise AssertionError(f"render_sequence allowed backslash output_dir with pat={{pat!r}}")
+    except CommandError as exc:
+        assert exc.error_code == ERROR_SANDBOX_VIOLATION, f"Expected SANDBOX_VIOLATION, got {{exc.error_code}}"
+
+assert sorted(p.name for p in sub_ab.iterdir()) == sub_ab_before
+assert sorted(p.name for p in outside_dir.iterdir()) == outside_before
+
+# 2. render_preview & render_final blocked for all backslash payloads (active & inactive)
+def assert_stills_blocked(phase_label):
+    for cmd_name in ("render_preview", "render_final"):
+        for payload in cfg["still_payloads"]:
+            try:
+                reg.dispatch(cmd_name, {{**common_render, "output_path": payload}})
+                raise AssertionError(f"{{phase_label}} {{cmd_name}} allowed {{payload!r}}")
+            except CommandError as exc:
+                assert exc.error_code == ERROR_SANDBOX_VIOLATION, (
+                    f"{{phase_label}} {{cmd_name}}({{payload!r}}) got {{exc.error_code}}"
+                )
+        for empty_val in (None, "", "   ", 123, []):
+            try:
+                reg.dispatch(cmd_name, {{**common_render, "output_path": empty_val}})
+                raise AssertionError(f"{{phase_label}} {{cmd_name}} allowed {{empty_val!r}}")
+            except CommandError as exc:
+                assert exc.error_code == ERROR_INVALID_PARAMS, (
+                    f"{{phase_label}} {{cmd_name}}({{empty_val!r}}) got {{exc.error_code}}"
+                )
+
+assert_stills_blocked("active")
+
+# 3. export_scene across ALL 5 formats rejects backslash paths with SANDBOX_VIOLATION
+for fmt in cfg["export_formats"]:
+    exp_payloads = (
+        f"{{sub_ab}}/..\\\\..\\\\..\\\\d8_outside\\\\victim.{{fmt}}",
+        f"{{sub_ab}}/..\\\\..\\\\..\\\\d8_outside\\\\new.{{fmt}}",
+        f"\\\\\\\\link.{{fmt}}",
+        f"\\\\/link.{{fmt}}",
+        f"/\\\\link.{{fmt}}",
+    )
+    for payload in exp_payloads:
+        try:
+            reg.dispatch("export_scene", {{"format": fmt, "output_path": payload}})
+            raise AssertionError(f"export_scene({{fmt}}) allowed {{payload!r}}")
+        except CommandError as exc:
+            assert exc.error_code == ERROR_SANDBOX_VIOLATION, (
+                f"export_scene({{fmt}}, {{payload!r}}) got {{exc.error_code}}"
+            )
+    for empty_val in (None, "", "   ", 123, []):
+        try:
+            reg.dispatch("export_scene", {{"format": fmt, "output_path": empty_val}})
+            raise AssertionError(f"export_scene({{fmt}}) allowed {{empty_val!r}}")
+        except CommandError as exc:
+            assert exc.error_code == ERROR_INVALID_PARAMS, (
+                f"export_scene({{fmt}}, {{empty_val!r}}) got {{exc.error_code}}"
+            )
+
+# 4. Positive controls (LabCompositor ACTIVE): render_sequence, render_preview, render_final
+seq_res = reg.dispatch("render_sequence", {{
+    **common_render,
+    "output_dir": str(ok_seq_dir),
+    "filename_pattern": "frame_{{frame:04d}}.png",
+    "frame_start": 0,
+    "frame_end": 0,
+}})
+assert seq_res["frames_rendered"] == 1
+seq_out = ok_seq_dir / "frame_0000.png"
+assert seq_out.is_file() and seq_out.stat().st_size > 100
+assert seq_out.read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+
+for cmd_name, fname in (
+    ("render_preview", "valid_active_prev.png"),
+    ("render_final", "valid_active_final.png"),
+):
+    out_p = ok_renders_dir / fname
+    res = reg.dispatch(cmd_name, {{**common_render, "output_path": str(out_p)}})
+    assert out_p.is_file() and out_p.stat().st_size > 100
+    assert out_p.read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+    assert Path(res["output_path"]).resolve() == out_p.resolve()
+
+# 5. LabCompositor INACTIVE fallback: all backslash payloads blocked + positive controls render cleanly
+scene.compositing_node_group = None
+assert is_lab_compositor_active(scene) is False
+assert_stills_blocked("inactive")
+
+for cmd_name, fname in (
+    ("render_preview", "valid_inactive_prev.png"),
+    ("render_final", "valid_inactive_final.png"),
+):
+    out_p = ok_renders_dir / fname
+    res = reg.dispatch(cmd_name, {{**common_render, "output_path": str(out_p)}})
+    assert out_p.is_file() and out_p.stat().st_size > 100
+    assert out_p.read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+    assert Path(res["output_path"]).resolve() == out_p.resolve()
+
+# 6. Phase 2: Symlinked sibling directory (<jail>/sym_dir -> outside_sym_target) blocked pre-mkdir
+(jail_dir / "sym_dir").symlink_to(outside_sym_target)
+sym_target_before = sorted(p.name for p in outside_sym_target.iterdir())
+try:
+    reg.dispatch("render_sequence", {{
+        **common_render,
+        "output_dir": cfg["seq_symdir_escape"],
+        "filename_pattern": "frame_{{frame:04d}}.png",
+        "frame_start": 0,
+        "frame_end": 0,
+    }})
+    raise AssertionError("render_sequence allowed symlinked sibling dir backslash traversal")
+except CommandError as exc:
+    assert exc.error_code == ERROR_SANDBOX_VIOLATION, f"Expected SANDBOX_VIOLATION, got {{exc.error_code}}"
+
+assert sorted(p.name for p in sub_a.iterdir()) == sub_a_before
+assert sorted(p.name for p in sub_ab.iterdir()) == sub_ab_before
+assert sorted(p.name for p in outside_dir.iterdir()) == outside_before
+assert sorted(p.name for p in outside_sym_target.iterdir()) == sym_target_before
+assert sorted(p.name for p in cwd_dir.iterdir()) == cwd_before
+
+print("D8_BACKSLASH_BLOCKED_OK:" + json.dumps({{
+    "still_payloads": len(cfg["still_payloads"]),
+    "export_formats": len(cfg["export_formats"]),
+    "valid_renders": 5,
+}}))
+"""
+    env = dict(os.environ)
+    env["BLENDER_MCP_ARTIFACTS_DIR"] = str(jail_dir)
+    cmd = [
+        _resolve_blender_bin(),
+        "--background",
+        "--factory-startup",
+        "--disable-autoexec",
+        "--python-exit-code",
+        "1",
+        "--python-expr",
+        probe_code,
+    ]
+    proc = subprocess.run(
+        cmd,
+        cwd=str(cwd_dir),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+        timeout=120,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Blender D8 probe failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+    assert any(ln.startswith("D8_BACKSLASH_BLOCKED_OK:") for ln in proc.stdout.splitlines()), proc.stdout
+
+    # Host-side invariant checks: zero escaped files, zero created dirs, 100% sentinel bytes intact
+    assert outside_seq_victim.read_bytes() == b"OUTSIDE_SEQ_VICTIM_D8_ORIG"
+    assert outside_still_victim.read_bytes() == b"OUTSIDE_STILL_VICTIM_D8_ORIG"
+    assert not outside_still_new.exists()
+    assert intra_sentinel.read_bytes() == b"INTRA_SENTINEL_D8_ORIG"
+    assert cwd_sentinel.read_bytes() == b"CWD_SENTINEL_D8_ORIG"
+    assert outside_sym_victim.read_bytes() == b"OUTSIDE_SYMTARGET_D8_ORIG"
+    for fmt in export_formats:
+        assert outside_exp_sentinels[fmt].read_bytes() == f"OUTSIDE_EXP_D8_{fmt}".encode("ascii")
+        assert not outside_exp_new[fmt].exists()
+
+    assert sorted(p.name for p in sub_a.iterdir()) == ["b"]
+    assert sorted(p.name for p in sub_ab.iterdir()) == ["intra_link.png", "intra_sentinel.png"]
+    assert sorted(p.name for p in cwd_dir.iterdir()) == ["cwd_sentinel.png", "link.png"]
+
+    for rendered in (
+        ok_seq_dir / "frame_0000.png",
+        ok_renders_dir / "valid_active_prev.png",
+        ok_renders_dir / "valid_active_final.png",
+        ok_renders_dir / "valid_inactive_prev.png",
+        ok_renders_dir / "valid_inactive_final.png",
+    ):
+        assert rendered.is_file() and rendered.stat().st_size > 100
+        assert rendered.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
 
 # ---------------------------------------------------------------------------
