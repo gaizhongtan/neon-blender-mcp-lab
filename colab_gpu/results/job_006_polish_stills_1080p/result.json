@@ -1,0 +1,78 @@
+{
+  "status": "ok",
+  "action": "render_stills",
+  "completed_at": "2026-12-04T17:47:36Z",
+  "elapsed_sec": 18.62,
+  "build_info": {
+    "source": "scene_builder",
+    "preset": "animated_20shot",
+    "object_count": 153,
+    "active_camera": "Cam_S01"
+  },
+  "device_info": {
+    "requested_device": "AUTO",
+    "cycles_device": "GPU",
+    "compute_backend": "OPTIX",
+    "enabled_devices": [
+      {
+        "name": "NVIDIA L4",
+        "type": "OPTIX"
+      }
+    ],
+    "denoiser": "OPENIMAGEDENOISE",
+    "denoising_use_gpu": true,
+    "has_oidn_gpu": true,
+    "has_optix_denoiser": true,
+    "blender_version": "5.2.5 LTS",
+    "python_version": "3.13.13"
+  },
+  "stills": [
+    {
+      "shot_id": "S04",
+      "filename": "hero_S04_argon_reveal.png",
+      "camera": "Cam_S04",
+      "frame": 132,
+      "width": 1920,
+      "height": 1080,
+      "samples": 96,
+      "seconds": 5.27,
+      "bytes": 876331,
+      "sha256": "f6a972cd0f44b39c5ab370bd6329f342a6be39d078172c67c0a182ccf1f1ea40",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S18",
+      "filename": "hero_S18_neon_reveal.png",
+      "camera": "Cam_S18",
+      "frame": 590,
+      "width": 1920,
+      "height": 1080,
+      "samples": 96,
+      "seconds": 5.18,
+      "bytes": 987927,
+      "sha256": "68745e229e335189e1f0aff09ee46f92f0fc8bbe86eca963d404132131ca12a9",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S19",
+      "filename": "hero_S19_hero_wide.png",
+      "camera": "Cam_S19",
+      "frame": 640,
+      "width": 1920,
+      "height": 1080,
+      "samples": 96,
+      "seconds": 4.38,
+      "bytes": 706039,
+      "sha256": "939a0f9515be0c8abb996f788f3df9e50ef339b192245d9847ad1ec2bfe65308",
+      "source": "blender_cycles"
+    }
+  ],
+  "exports": {},
+  "job_id": "job_006_polish_stills_1080p",
+  "total_wall_sec": 19.82,
+  "published_artifacts": [
+    "artifacts/renders/hero_S04_argon_reveal.png",
+    "artifacts/renders/hero_S18_neon_reveal.png",
+    "artifacts/renders/hero_S19_hero_wide.png"
+  ]
+}
