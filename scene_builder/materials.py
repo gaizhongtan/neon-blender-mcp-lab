@@ -135,11 +135,11 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
         **{
             "Base Color": (0.011, 0.012, 0.015, 1.0),
             "Metallic": 0.0,
-            "Roughness": 0.24,
+            "Roughness": 0.25,
             "IOR": 1.52,
-            "Specular IOR Level": 0.62,
-            "Coat Weight": 0.30,
-            "Coat Roughness": 0.13,
+            "Specular IOR Level": 0.56,
+            "Coat Weight": 0.24,
+            "Coat Roughness": 0.19,
         },
     )
     tc = nt.nodes.new("ShaderNodeTexCoord")
@@ -157,16 +157,16 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     _add_noise_bump(nt, bsdf, scale=180.0, detail=6.0, strength=0.018, distance=0.0004)
     mats[mat.name] = mat
 
-    # 2. Mat_Bench_Backsplash — deep matte dark curb avoiding mid-frame gray stripe
+    # 2. Mat_Bench_Backsplash — deep matte dark curb avoiding mid-frame gray stripe or top-edge white highlight
     mat, nt, bsdf = _new_material("Mat_Bench_Backsplash")
     _set_bsdf(
         bsdf,
         **{
-            "Base Color": (0.007, 0.008, 0.010, 1.0),
+            "Base Color": (0.006, 0.007, 0.009, 1.0),
             "Metallic": 0.0,
-            "Roughness": 0.52,
-            "IOR": 1.50,
-            "Specular IOR Level": 0.32,
+            "Roughness": 0.62,
+            "IOR": 1.48,
+            "Specular IOR Level": 0.20,
         },
     )
     _add_noise_bump(nt, bsdf, scale=120.0, detail=5.0, strength=0.04, distance=0.0006)
@@ -577,22 +577,22 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     )
     lw_a = nt.nodes.new("ShaderNodeLayerWeight")
     lw_a.location = (-520, -140)
-    lw_a.inputs["Blend"].default_value = 0.35
+    lw_a.inputs["Blend"].default_value = 0.42
     ramp_a = nt.nodes.new("ShaderNodeValToRGB")
     ramp_a.location = (-280, -140)
-    # Facing=0 (looking straight into crystal core) -> bright amethyst; Facing=1 (grazing bevel) -> deep dark purple
+    # Facing=0 (looking straight into crystal core) -> electric amethyst; Facing=1 (grazing bevel) -> dark royal violet
     ramp_a.color_ramp.elements[0].position = 0.0
-    ramp_a.color_ramp.elements[0].color = (0.54, 0.24, 1.00, 1.0)
-    mid_a = ramp_a.color_ramp.elements.new(0.48)
-    mid_a.color = (0.24, 0.06, 0.82, 1.0)
+    ramp_a.color_ramp.elements[0].color = (0.48, 0.16, 1.00, 1.0)
+    mid_a = ramp_a.color_ramp.elements.new(0.42)
+    mid_a.color = (0.16, 0.032, 0.68, 1.0)
     ramp_a.color_ramp.elements[1].position = 1.0
-    ramp_a.color_ramp.elements[1].color = (0.035, 0.008, 0.15, 1.0)
+    ramp_a.color_ramp.elements[1].color = (0.018, 0.004, 0.085, 1.0)
     nt.links.new(lw_a.outputs["Facing"], ramp_a.inputs["Fac"])
     nt.links.new(ramp_a.outputs["Color"], bsdf.inputs["Emission Color"])
     vabs_a = nt.nodes.new("ShaderNodeVolumeAbsorption")
     vabs_a.location = (120, -240)
-    vabs_a.inputs["Color"].default_value = (0.36, 0.08, 0.90, 1.0)
-    vabs_a.inputs["Density"].default_value = 36.0
+    vabs_a.inputs["Color"].default_value = (0.28, 0.05, 0.86, 1.0)
+    vabs_a.inputs["Density"].default_value = 52.0
     nt.links.new(vabs_a.outputs["Volume"], out_j.inputs["Volume"])
     mats[mat.name] = mat
 
@@ -602,7 +602,7 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     _set_bsdf(
         bsdf,
         **{
-            "Base Color": (0.86, 0.03, 0.02, 1.0),
+            "Base Color": (0.86, 0.025, 0.018, 1.0),
             "Metallic": 0.0,
             "Roughness": 0.02,
             "IOR": 1.76,
@@ -610,27 +610,27 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
             "Coat Weight": 0.55,
             "Coat Roughness": 0.015,
             "Thin Wall": False,
-            "Emission Color": (1.00, 0.09, 0.02, 1.0),
+            "Emission Color": (1.00, 0.075, 0.015, 1.0),
             "Emission Strength": 0.0,
         },
     )
     lw_r = nt.nodes.new("ShaderNodeLayerWeight")
     lw_r.location = (-520, -140)
-    lw_r.inputs["Blend"].default_value = 0.35
+    lw_r.inputs["Blend"].default_value = 0.42
     ramp_r = nt.nodes.new("ShaderNodeValToRGB")
     ramp_r.location = (-280, -140)
     ramp_r.color_ramp.elements[0].position = 0.0
-    ramp_r.color_ramp.elements[0].color = (1.00, 0.16, 0.035, 1.0)
-    mid_r = ramp_r.color_ramp.elements.new(0.48)
-    mid_r.color = (0.82, 0.030, 0.008, 1.0)
+    ramp_r.color_ramp.elements[0].color = (1.00, 0.12, 0.022, 1.0)
+    mid_r = ramp_r.color_ramp.elements.new(0.42)
+    mid_r.color = (0.72, 0.018, 0.005, 1.0)
     ramp_r.color_ramp.elements[1].position = 1.0
-    ramp_r.color_ramp.elements[1].color = (0.14, 0.004, 0.002, 1.0)
+    ramp_r.color_ramp.elements[1].color = (0.085, 0.002, 0.001, 1.0)
     nt.links.new(lw_r.outputs["Facing"], ramp_r.inputs["Fac"])
     nt.links.new(ramp_r.outputs["Color"], bsdf.inputs["Emission Color"])
     vabs_r = nt.nodes.new("ShaderNodeVolumeAbsorption")
     vabs_r.location = (120, -240)
-    vabs_r.inputs["Color"].default_value = (0.82, 0.025, 0.015, 1.0)
-    vabs_r.inputs["Density"].default_value = 42.0
+    vabs_r.inputs["Color"].default_value = (0.78, 0.018, 0.010, 1.0)
+    vabs_r.inputs["Density"].default_value = 58.0
     nt.links.new(vabs_r.outputs["Volume"], out_r.inputs["Volume"])
     mats[mat.name] = mat
 

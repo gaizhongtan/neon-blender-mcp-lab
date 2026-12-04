@@ -79,29 +79,29 @@ NAMED_CAMERA_PRESETS: dict[str, dict[str, Any]] = {
     },
     "argon_closeup": {
         "object_name": "Cam_Argon_Closeup",
-        "location": [-0.540, -1.940, 0.295],
-        "target": [-0.540, 0.000, 0.218],
+        "location": [-0.540, -1.240, 0.270],
+        "target": [-0.540, 0.000, 0.215],
         "lens_mm": 65.0,
         "dof_fstop": 2.8,
     },
     "carbon_closeup": {
         "object_name": "Cam_Carbon_Closeup",
-        "location": [-0.180, -1.980, 0.300],
-        "target": [-0.180, 0.000, 0.220],
+        "location": [-0.180, -1.060, 0.315],
+        "target": [-0.180, 0.000, 0.315],
         "lens_mm": 65.0,
         "dof_fstop": 2.8,
     },
     "hydrogen_closeup": {
         "object_name": "Cam_Hydrogen_Closeup",
-        "location": [0.180, -1.840, 0.260],
-        "target": [0.180, 0.000, 0.195],
+        "location": [0.180, -0.960, 0.270],
+        "target": [0.180, 0.000, 0.265],
         "lens_mm": 65.0,
         "dof_fstop": 2.8,
     },
     "neon_closeup": {
         "object_name": "Cam_Neon_Closeup",
-        "location": [0.540, -1.940, 0.295],
-        "target": [0.540, 0.000, 0.218],
+        "location": [0.540, -1.240, 0.270],
+        "target": [0.540, 0.000, 0.215],
         "lens_mm": 65.0,
         "dof_fstop": 2.8,
     },
@@ -608,9 +608,9 @@ def _keyframe_bool_visibility(obj: Any, keyframes: list[tuple[int, bool]]) -> No
 
 _VOLUMETRIC_DEFAULT_DENSITY: dict[str, float] = {
     "Mat_VFX_Carbon_Plume_Core": 4.2,
-    "Mat_VFX_Carbon_Plume_Outer": 8.5,
-    "Mat_VFX_Hydrogen_Vortex": 0.45,
-    "Mat_VFX_Hydrogen_Plume": 0.06,
+    "Mat_VFX_Carbon_Plume_Outer": 5.8,
+    "Mat_VFX_Hydrogen_Vortex": 0.35,
+    "Mat_VFX_Hydrogen_Plume": 0.05,
 }
 
 
@@ -1144,14 +1144,14 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         [
             (0, 0.0, "CONSTANT"),
             (77, 0.0, "CONSTANT"),
-            (78, 16.0, "LINEAR"),
-            (79, 24.0, "LINEAR"),
-            (80, 28.0, "LINEAR"),
-            (81, 20.0, "LINEAR"),
-            (82, 26.0, "LINEAR"),
-            (83, 18.0, "LINEAR"),
-            (84, 22.0, "LINEAR"),
-            (85, 14.0, "LINEAR"),
+            (78, 26.0, "LINEAR"),
+            (79, 36.0, "LINEAR"),
+            (80, 42.0, "LINEAR"),
+            (81, 32.0, "LINEAR"),
+            (82, 34.0, "LINEAR"),
+            (83, 24.0, "LINEAR"),
+            (84, 26.0, "LINEAR"),
+            (85, 16.0, "LINEAR"),
             (86, 0.0, "CONSTANT"),
             (FRAME_END, 0.0, "CONSTANT"),
         ],
@@ -1167,8 +1167,9 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
     argon_core_kf: list[tuple[int, float, str]] = [
         (0, 0.0, "CONSTANT"),
         (79, 0.0, "CONSTANT"),
-        (80, round(ar_core_nom * 0.26, 2), "LINEAR"),
-        (82, round(ar_core_nom * 0.74, 2), "LINEAR"),
+        # Subtle pre-ionization haze at f080 so jagged forked lightning bolts dominate inside transparent glass
+        (80, round(ar_core_nom * 0.06, 2), "LINEAR"),
+        (82, round(ar_core_nom * 0.45, 2), "LINEAR"),
         (86, round(ar_core_nom * 1.16, 2), "BEZIER"),
         (92, ar_core_nom, "LINEAR"),
     ]
@@ -1183,8 +1184,8 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         [
             (0, 0.0, "CONSTANT"),
             (79, 0.0, "CONSTANT"),
-            (80, round(ar_halo_nom * 0.25, 2), "LINEAR"),
-            (82, round(ar_halo_nom * 0.72, 2), "LINEAR"),
+            (80, round(ar_halo_nom * 0.06, 2), "LINEAR"),
+            (82, round(ar_halo_nom * 0.45, 2), "LINEAR"),
             (86, round(ar_halo_nom * 1.15, 2), "BEZIER"),
             (92, ar_halo_nom, "CONSTANT"),
             (FRAME_END, ar_halo_nom, "CONSTANT"),
@@ -1202,9 +1203,9 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (77, 0.0, "CONSTANT"),
-                (78, 8.5, "LINEAR"),
-                (80, 22.0, "LINEAR"),
-                (84, 18.5, "BEZIER"),
+                (78, 7.0, "LINEAR"),
+                (80, 14.0, "LINEAR"),
+                (84, 17.5, "BEZIER"),
                 (92, 14.5, "CONSTANT"),
                 (FRAME_END, 14.5, "CONSTANT"),
             ],
@@ -1314,14 +1315,14 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         c_light_kf: list[tuple[int, float, str]] = [
             (0, 0.0, "CONSTANT"),
             (246, 0.0, "CONSTANT"),
-            (247, 6.0, "LINEAR"),
-            (255, 27.0, "BEZIER"),
-            (258, 21.0, "LINEAR"),
+            (247, 5.2, "LINEAR"),
+            (255, 22.5, "BEZIER"),
+            (258, 17.5, "LINEAR"),
         ]
         for f in range(261, FRAME_END + 1, 3):
             phase = (f - 258) / 24.0
-            e = 21.0 + 1.5 * math.sin(2.0 * math.pi * 2.4 * phase) + 0.85 * math.cos(2.0 * math.pi * 4.1 * phase)
-            c_light_kf.append((f, round(max(18.5, min(23.5, e)), 3), "LINEAR"))
+            e = 17.5 + 1.3 * math.sin(2.0 * math.pi * 2.4 * phase) + 0.75 * math.cos(2.0 * math.pi * 4.1 * phase)
+            c_light_kf.append((f, round(max(15.2, min(19.8, e)), 3), "LINEAR"))
         _keyframe_scalar_prop(l_st_c.data, l_st_c.data, "energy", c_light_kf)
 
     l_bn_c = bpy.data.objects.get("Light_Bench_Carbon")
@@ -1333,9 +1334,9 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (246, 0.0, "CONSTANT"),
-                (247, 2.4, "BEZIER"),
-                (258, 8.4, "CONSTANT"),
-                (FRAME_END, 8.4, "CONSTANT"),
+                (247, 2.0, "BEZIER"),
+                (258, 7.0, "CONSTANT"),
+                (FRAME_END, 7.0, "CONSTANT"),
             ],
         )
 
@@ -1353,10 +1354,10 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             h_vortex,
             "location",
             [
-                (0, 0.242, "CONSTANT"),
-                (401, 0.242, "BEZIER"),
-                (405, 0.278, "BEZIER"),
-                (413, 0.345, "CONSTANT"),
+                (0, 0.246, "CONSTANT"),
+                (401, 0.246, "BEZIER"),
+                (405, 0.296, "BEZIER"),
+                (413, 0.362, "CONSTANT"),
             ],
             index=2,
         )
@@ -1366,10 +1367,10 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
                 h_vortex,
                 "scale",
                 [
-                    (0, 0.38, "CONSTANT"),
-                    (401, 0.38, "BEZIER"),
-                    (405, 1.00, "BEZIER"),
-                    (413, 1.38, "CONSTANT"),
+                    (0, 0.42, "CONSTANT"),
+                    (401, 0.42, "BEZIER"),
+                    (405, 1.05, "BEZIER"),
+                    (413, 1.42, "CONSTANT"),
                 ],
                 index=axis,
             )
@@ -1379,8 +1380,8 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         [
             (0, 0.0, "CONSTANT"),
             (400, 0.0, "CONSTANT"),
-            (401, 72.0, "BEZIER"),
-            (405, 185.0, "BEZIER"),
+            (401, 68.0, "BEZIER"),
+            (405, 145.0, "BEZIER"),
             (413, 0.0, "CONSTANT"),
             (FRAME_END, 0.0, "CONSTANT"),
         ],
@@ -1392,8 +1393,10 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         _keyframe_bool_visibility(h_plume, [(0, True), (402, False)])
         h_sz_kf: list[tuple[int, float, str]] = [
             (0, 1.0, "CONSTANT"),
-            (402, 0.16, "BEZIER"),
-            (406, 0.78, "BEZIER"),
+            (402, 0.14, "BEZIER"),
+            # Keep nascent plume compact at f405 so floating toroidal vortex ring separates cleanly above nozzle!
+            (405, 0.36, "BEZIER"),
+            (408, 0.78, "BEZIER"),
             (414, 1.00, "LINEAR"),
         ]
         for f in range(418, FRAME_END + 1, 4):
@@ -1409,8 +1412,8 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         [
             (0, 0.0, "CONSTANT"),
             (401, 0.0, "CONSTANT"),
-            (402, round(h_in_nom * 0.34, 2), "LINEAR"),
-            (406, round(h_in_nom * 1.14, 2), "BEZIER"),
+            (402, round(h_in_nom * 0.28, 2), "LINEAR"),
+            (406, round(h_in_nom * 1.12, 2), "BEZIER"),
             (414, h_in_nom, "CONSTANT"),
             (FRAME_END, h_in_nom, "CONSTANT"),
         ],
@@ -1420,8 +1423,8 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         [
             (0, 0.0, "CONSTANT"),
             (401, 0.0, "CONSTANT"),
-            (402, round(h_pl_nom * 0.34, 2), "LINEAR"),
-            (406, round(h_pl_nom * 1.15, 2), "BEZIER"),
+            (402, round(h_pl_nom * 0.28, 2), "LINEAR"),
+            (406, round(h_pl_nom * 1.12, 2), "BEZIER"),
             (414, h_pl_nom, "CONSTANT"),
             (FRAME_END, h_pl_nom, "CONSTANT"),
         ],
@@ -1438,10 +1441,10 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (400, 0.0, "CONSTANT"),
-                (401, 2.8, "BEZIER"),
-                (405, 6.8, "BEZIER"),
-                (414, 4.2, "CONSTANT"),
-                (FRAME_END, 4.2, "CONSTANT"),
+                (401, 3.0, "BEZIER"),
+                (405, 7.2, "BEZIER"),
+                (414, 4.8, "CONSTANT"),
+                (FRAME_END, 4.8, "CONSTANT"),
             ],
         )
     l_bn_h = bpy.data.objects.get("Light_Bench_Hydrogen")
@@ -1453,9 +1456,9 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (401, 0.0, "CONSTANT"),
-                (405, 2.8, "BEZIER"),
-                (414, 2.4, "CONSTANT"),
-                (FRAME_END, 2.4, "CONSTANT"),
+                (405, 3.4, "BEZIER"),
+                (414, 3.2, "CONSTANT"),
+                (FRAME_END, 3.2, "CONSTANT"),
             ],
         )
 
@@ -1473,12 +1476,12 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         [
             (0, 0.0, "CONSTANT"),
             (535, 0.0, "CONSTANT"),
-            (536, 18.0, "LINEAR"),
-            (538, 26.0, "LINEAR"),
-            (540, 30.0, "LINEAR"),
-            (542, 24.0, "LINEAR"),
-            (544, 18.0, "LINEAR"),
-            (545, 14.0, "LINEAR"),
+            (536, 28.0, "LINEAR"),
+            (538, 38.0, "LINEAR"),
+            (540, 45.0, "LINEAR"),
+            (542, 34.0, "LINEAR"),
+            (544, 24.0, "LINEAR"),
+            (545, 16.0, "LINEAR"),
             (546, 0.0, "CONSTANT"),
             (FRAME_END, 0.0, "CONSTANT"),
         ],
@@ -1494,9 +1497,11 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
     neon_core_kf: list[tuple[int, float, str]] = [
         (0, 0.0, "CONSTANT"),
         (537, 0.0, "CONSTANT"),
-        (538, round(ne_core_nom * 0.26, 2), "LINEAR"),
-        (542, round(ne_core_nom * 0.74, 2), "LINEAR"),
-        (546, round(ne_core_nom * 1.16, 2), "BEZIER"),
+        (538, round(ne_core_nom * 0.04, 2), "LINEAR"),
+        # Keep plasma dim at f540 so white-peach forked lightning bolts stand out dramatically in clear glass!
+        (540, round(ne_core_nom * 0.06, 2), "LINEAR"),
+        (543, round(ne_core_nom * 0.58, 2), "LINEAR"),
+        (547, round(ne_core_nom * 1.16, 2), "BEZIER"),
         (552, ne_core_nom, "LINEAR"),
     ]
     for f in range(558, FRAME_END + 1, 6):
@@ -1510,9 +1515,10 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         [
             (0, 0.0, "CONSTANT"),
             (537, 0.0, "CONSTANT"),
-            (538, round(ne_halo_nom * 0.25, 2), "LINEAR"),
-            (542, round(ne_halo_nom * 0.74, 2), "LINEAR"),
-            (546, round(ne_halo_nom * 1.18, 2), "BEZIER"),
+            (538, round(ne_halo_nom * 0.04, 2), "LINEAR"),
+            (540, round(ne_halo_nom * 0.06, 2), "LINEAR"),
+            (543, round(ne_halo_nom * 0.56, 2), "LINEAR"),
+            (547, round(ne_halo_nom * 1.18, 2), "BEZIER"),
             (552, ne_halo_nom, "CONSTANT"),
             (FRAME_END, ne_halo_nom, "CONSTANT"),
         ],
@@ -1529,9 +1535,9 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (535, 0.0, "CONSTANT"),
-                (536, 10.5, "LINEAR"),
-                (540, 28.0, "LINEAR"),
-                (546, 22.5, "BEZIER"),
+                (536, 9.0, "LINEAR"),
+                (540, 18.0, "LINEAR"),
+                (546, 22.0, "BEZIER"),
                 (552, 18.5, "CONSTANT"),
                 (FRAME_END, 18.5, "CONSTANT"),
             ],
@@ -1545,7 +1551,7 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (537, 0.0, "CONSTANT"),
-                (540, 3.6, "BEZIER"),
+                (540, 3.2, "BEZIER"),
                 (552, 7.8, "CONSTANT"),
                 (FRAME_END, 7.8, "CONSTANT"),
             ],

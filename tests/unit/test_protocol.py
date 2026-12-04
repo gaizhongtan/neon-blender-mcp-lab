@@ -311,6 +311,7 @@ class TestCommandRegistry:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         # Before plugin exists, M3 stub raises SCENE_BUILDER_NOT_INSTALLED
+        monkeypatch.setitem(sys.modules, "scene_builder.assemble", None)
         reg = CommandRegistry()
         register_builtin_commands(reg)
         with pytest.raises(SceneBuilderNotInstalledError) as exc_info:
