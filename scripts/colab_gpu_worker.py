@@ -257,7 +257,10 @@ def ensure_runtime_tools() -> str:
     required_fonts = (
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
         "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSansNarrow-Bold.ttf",
+        "/usr/share/fonts/truetype/manrope/Manrope-Regular.ttf",
+        "/usr/share/fonts/truetype/montserrat/Montserrat-Medium.ttf",
     )
     missing_shared_libs = False
     if blender_bin and os.path.isfile(blender_bin) and shutil.which("ldd"):
@@ -276,7 +279,20 @@ def ensure_runtime_tools() -> str:
         sudo = [] if os.geteuid() == 0 else (["sudo"] if shutil.which("sudo") else [])
         pkgs: list[str] = []
         if need_fonts:
-            pkgs.extend(["fonts-dejavu-core", "fonts-liberation", "fonts-freefont-ttf"])
+            pkgs.extend(
+                [
+                    "fonts-dejavu-core",
+                    "fonts-liberation",
+                    "fonts-liberation-sans-narrow",
+                    "fonts-freefont-ttf",
+                    "fonts-opendin",
+                    "fonts-yusei-magic",
+                    "fonts-dkg-handwriting",
+                    "fonts-montserrat",
+                    "fonts-manrope",
+                    "fonts-inter",
+                ]
+            )
         if missing_shared_libs:
             pkgs.extend(["libxkbcommon0", "libxi6", "libxfixes3", "libxrender1", "libsm6", "libice6", "libgl1"])
         _log(f"Installing runtime apt packages: {', '.join(pkgs)}...")
