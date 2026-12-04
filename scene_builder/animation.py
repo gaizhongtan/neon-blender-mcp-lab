@@ -27,8 +27,15 @@ from .config import (
     VALVE_OPEN_RAD,
 )
 from .vfx import (
+    ARGON_ARC_FRAMES,
+    JEWEL_EMISSION_ON,
+    JEWEL_LIGHT_SPECS,
+    NEON_ARC_FRAMES,
     STATION_LIGHT_SPECS,
     VFX_EMISSION_DEFAULTS,
+    VOLUMETRIC_VFX_MATERIALS,
+    all_breakdown_arc_object_names,
+    breakdown_arc_object_name,
     set_vfx_material_alpha_linked,
 )
 
@@ -58,8 +65,8 @@ DEFAULT_RAW_LENS_MM: float = 50.0
 NAMED_CAMERA_PRESETS: dict[str, dict[str, Any]] = {
     "hero_wide": {
         "object_name": "Cam_Hero_Wide",
-        "location": [0.000, -2.620, 0.450],
-        "target": [0.000, 0.020, 0.215],
+        "location": [0.000, -2.080, 0.355],
+        "target": [0.000, 0.020, 0.180],
         "lens_mm": 42.0,
         "dof_fstop": 5.6,
     },
@@ -72,29 +79,29 @@ NAMED_CAMERA_PRESETS: dict[str, dict[str, Any]] = {
     },
     "argon_closeup": {
         "object_name": "Cam_Argon_Closeup",
-        "location": [-0.540, -1.940, 0.295],
-        "target": [-0.540, 0.000, 0.218],
+        "location": [-0.720, -0.940, 0.255],
+        "target": [-0.500, 0.000, 0.215],
         "lens_mm": 65.0,
         "dof_fstop": 2.8,
     },
     "carbon_closeup": {
         "object_name": "Cam_Carbon_Closeup",
-        "location": [-0.180, -1.980, 0.300],
-        "target": [-0.180, 0.000, 0.220],
+        "location": [-0.180, -1.060, 0.315],
+        "target": [-0.180, 0.000, 0.315],
         "lens_mm": 65.0,
         "dof_fstop": 2.8,
     },
     "hydrogen_closeup": {
         "object_name": "Cam_Hydrogen_Closeup",
-        "location": [0.180, -1.840, 0.260],
-        "target": [0.180, 0.000, 0.195],
+        "location": [0.180, -0.920, 0.335],
+        "target": [0.180, 0.000, 0.335],
         "lens_mm": 65.0,
         "dof_fstop": 2.8,
     },
     "neon_closeup": {
         "object_name": "Cam_Neon_Closeup",
-        "location": [0.540, -1.940, 0.295],
-        "target": [0.540, 0.000, 0.218],
+        "location": [0.720, -0.940, 0.255],
+        "target": [0.500, 0.000, 0.215],
         "lens_mm": 65.0,
         "dof_fstop": 2.8,
     },
@@ -135,10 +142,10 @@ SHOT_SPECS: tuple[dict[str, Any], ...] = (
         "element": "argon",
         "frame_start": 41,
         "frame_end": 74,
-        "loc_start": [-0.750, -0.495, 0.135],
-        "loc_end": [-0.720, -0.460, 0.125],
-        "tgt_start": [-0.828, -0.015, 0.118],
-        "tgt_end": [-0.830, -0.017, 0.114],
+        "loc_start": [-0.555, -0.395, 0.145],
+        "loc_end": [-0.585, -0.360, 0.134],
+        "tgt_start": [-0.824, -0.012, 0.118],
+        "tgt_end": [-0.826, -0.014, 0.112],
         "lens_mm": 48.0,
         "dof_fstop": 2.4,
     },
@@ -345,10 +352,10 @@ SHOT_SPECS: tuple[dict[str, Any], ...] = (
         "element": "neon",
         "frame_start": 500,
         "frame_end": 530,
-        "loc_start": [0.750, -0.495, 0.135],
-        "loc_end": [0.720, -0.460, 0.125],
-        "tgt_start": [0.828, -0.015, 0.118],
-        "tgt_end": [0.830, -0.017, 0.114],
+        "loc_start": [0.555, -0.395, 0.145],
+        "loc_end": [0.585, -0.360, 0.134],
+        "tgt_start": [0.824, -0.012, 0.118],
+        "tgt_end": [0.826, -0.014, 0.112],
         "lens_mm": 48.0,
         "dof_fstop": 2.4,
     },
@@ -599,18 +606,34 @@ def _keyframe_bool_visibility(obj: Any, keyframes: list[tuple[int, bool]]) -> No
     _set_fcurve_interp(obj, interp_map, data_path_filter="hide_viewport")
 
 
+_VOLUMETRIC_DEFAULT_DENSITY: dict[str, float] = {
+    "Mat_VFX_Carbon_Plume_Core": 4.2,
+    "Mat_VFX_Carbon_Plume_Outer": 5.8,
+    "Mat_VFX_Hydrogen_Vortex": 0.35,
+    "Mat_VFX_Hydrogen_Plume": 0.05,
+}
+
+
 def _keyframe_socket_default(
     node_tree: Any,
     node_name: str,
-    socket_name: str,
+    socket_key: str | int,
     keyframes: list[tuple[int, float, str]],
 ) -> None:
     node = node_tree.nodes.get(node_name)
     if node is None:
         return
-    sock = node.inputs.get(socket_name)
-    if sock is None:
-        return
+    if isinstance(socket_key, int):
+        if socket_key < 0 or socket_key >= len(node.inputs):
+            return
+        sock = node.inputs[socket_key]
+        sock_idx = socket_key
+    else:
+        sock = node.inputs.get(socket_key)
+        if sock is None:
+            return
+        sock_idx = next((i for i, s in enumerate(node.inputs) if s == sock), -1)
+
     interp_map: dict[int, str] = {}
     for frame, value, interp in keyframes:
         sock.default_value = float(value)
@@ -620,9 +643,16 @@ def _keyframe_socket_default(
     anim = getattr(node_tree, "animation_data", None)
     if anim is None or anim.action is None:
         return
-    needle = f'nodes["{node_name}"].inputs'
+    exact_needle = (
+        f'nodes["{node_name}"].inputs[{sock_idx}].default_value'
+        if sock_idx >= 0
+        else f'nodes["{node_name}"].inputs'
+    )
+    fallback_needle = f'nodes["{node_name}"].inputs'
     for fcurve in iter_action_fcurves(anim.action):
-        if needle in fcurve.data_path:
+        if exact_needle in fcurve.data_path or (
+            sock_idx < 0 and fallback_needle in fcurve.data_path
+        ):
             for kp in fcurve.keyframe_points:
                 fi = int(round(float(kp.co.x)))
                 if fi in interp_map:
@@ -637,12 +667,40 @@ def _keyframe_bsdf_emission(
     mat_name: str,
     keyframes: list[tuple[int, float, str]],
 ) -> None:
+    """Keyframe emission on either a Cycles volumetric VFX shader or a surface Principled BSDF."""
     import bpy
 
     mat = bpy.data.materials.get(mat_name)
     if mat is None or mat.node_tree is None:
         return
     nt = mat.node_tree
+
+    # Pure Cycles volumetric path: keyframe VFX_EmissionGain.inputs[1], PrincipledVolume fallback
+    # default_value, AND VFX_DensityGain.inputs[1] (so off-state has exact 0 absorption/scatter).
+    em_gain = nt.nodes.get("VFX_EmissionGain")
+    if em_gain is not None and len(em_gain.inputs) >= 2:
+        _keyframe_socket_default(nt, em_gain.name, 1, keyframes)
+        vol = nt.nodes.get("PrincipledVolume") or next(
+            (n for n in nt.nodes if n.bl_idname == "ShaderNodeVolumePrincipled"),
+            None,
+        )
+        if vol is not None and "Emission Strength" in vol.inputs:
+            _keyframe_socket_default(nt, vol.name, "Emission Strength", keyframes)
+        den_gain = nt.nodes.get("VFX_DensityGain")
+        nom_den = _VOLUMETRIC_DEFAULT_DENSITY.get(mat_name, 0.0)
+        if den_gain is not None and len(den_gain.inputs) >= 2 and nom_den > 0.0:
+            nom_em = max(VFX_EMISSION_DEFAULTS.get(mat_name, 100.0), 1.0)
+            den_kf: list[tuple[int, float, str]] = []
+            for f, val, interp in keyframes:
+                if val <= 1e-6:
+                    den_kf.append((f, 0.0, interp))
+                else:
+                    scale = min(1.25, max(0.30, float(val) / nom_em))
+                    den_kf.append((f, round(nom_den * scale, 4), interp))
+            _keyframe_socket_default(nt, den_gain.name, 1, den_kf)
+        return
+
+    # Surface Principled BSDF path (pilot jewels & breakdown lightning arcs)
     bsdf = nt.nodes.get("PrincipledBSDF") or next(
         (n for n in nt.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled"),
         None,
@@ -652,29 +710,64 @@ def _keyframe_bsdf_emission(
     _keyframe_socket_default(nt, bsdf.name, "Emission Strength", keyframes)
 
 
-def _keyframe_uv_scroll_y(
+def _keyframe_volume_advection(
     mat_name: str,
     start_frame: int,
     end_frame: int,
-    scroll_delta: float,
+    *,
+    z_delta: float = 0.0,
+    w_delta: float = 0.0,
+    fine_w_delta: float | None = None,
 ) -> None:
-    """Linearly scroll ``UVMapping.Location[1]`` (Y/V axis) for upward-billowing flames."""
+    """Linearly advect 3D volumetric flames/smoke upward (``UVMapping.Location[2]``) and evolve 4D noise ``W``."""
     import bpy
 
     mat = bpy.data.materials.get(mat_name)
     if mat is None or mat.node_tree is None:
         return
     nt = mat.node_tree
-    mapping = nt.nodes.get("UVMapping")
-    if mapping is None or "Location" not in mapping.inputs:
-        return
-    loc_sock = mapping.inputs["Location"]
-    loc_sock.default_value = (0.0, 0.0, 0.0)
-    loc_sock.keyframe_insert(data_path="default_value", index=1, frame=FRAME_START)
-    loc_sock.default_value = (0.0, 0.0, 0.0)
-    loc_sock.keyframe_insert(data_path="default_value", index=1, frame=start_frame)
-    loc_sock.default_value = (0.0, float(scroll_delta), 0.0)
-    loc_sock.keyframe_insert(data_path="default_value", index=1, frame=end_frame)
+
+    if abs(z_delta) > 1e-6:
+        mapping = nt.nodes.get("UVMapping")
+        if mapping is not None and "Location" in mapping.inputs:
+            loc_sock = mapping.inputs["Location"]
+            axis = 2 if mat_name in VOLUMETRIC_VFX_MATERIALS else 1
+            loc_sock.default_value = (0.0, 0.0, 0.0)
+            loc_sock.keyframe_insert(data_path="default_value", index=axis, frame=FRAME_START)
+            loc_sock.default_value = (0.0, 0.0, 0.0)
+            loc_sock.keyframe_insert(data_path="default_value", index=axis, frame=start_frame)
+            vec = [0.0, 0.0, 0.0]
+            vec[axis] = float(z_delta)
+            loc_sock.default_value = tuple(vec)
+            loc_sock.keyframe_insert(data_path="default_value", index=axis, frame=end_frame)
+
+    if abs(w_delta) > 1e-6:
+        noise = nt.nodes.get("Noise4D")
+        if noise is not None and "W" in noise.inputs:
+            _keyframe_socket_default(
+                nt,
+                noise.name,
+                "W",
+                [
+                    (FRAME_START, 0.0, "CONSTANT"),
+                    (start_frame, 0.0, "LINEAR"),
+                    (end_frame, float(w_delta), "LINEAR"),
+                ],
+            )
+    eff_fine_w = (w_delta * 1.65) if fine_w_delta is None else fine_w_delta
+    if abs(eff_fine_w) > 1e-6:
+        noise_fine = nt.nodes.get("NoiseFine4D")
+        if noise_fine is not None and "W" in noise_fine.inputs:
+            _keyframe_socket_default(
+                nt,
+                noise_fine.name,
+                "W",
+                [
+                    (FRAME_START, 0.0, "CONSTANT"),
+                    (start_frame, 0.0, "LINEAR"),
+                    (end_frame, float(eff_fine_w), "LINEAR"),
+                ],
+            )
 
     anim = getattr(nt, "animation_data", None)
     if anim is None or anim.action is None:
@@ -857,7 +950,7 @@ def bind_shot_timeline_markers(scene: Any | None = None) -> list[dict[str, Any]]
 
 
 def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
-    """Keyframe all 7 mechanical actuators, 8 VFX meshes, 8 station lights, 19 cameras, and fade."""
+    """Keyframe all 7 mechanical actuators, volumetric VFX meshes, per-frame fractal arcs, lights, 19 cameras & fade."""
     import bpy
 
     if scene is None:
@@ -868,7 +961,7 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
     scene.frame_start = FRAME_START
     scene.frame_end = FRAME_END
 
-    # Ensure all 12 VFX materials have Alpha linked (visibility controlled via hide_render + Emission)
+    # Ensure all 12 VFX materials have clean node-tree animation & active surface/volume linking
     for mat_name in VFX_EMISSION_DEFAULTS:
         mat = bpy.data.materials.get(mat_name)
         if mat is not None:
@@ -876,21 +969,21 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
                 mat.node_tree.animation_data_clear()
             set_vfx_material_alpha_linked(mat, True)
 
-    # Clear prior animation on actuators, VFX meshes, jewels, and station lights
-    anim_objects = (
+    # Clear prior animation on actuators, volumetric VFX meshes, per-frame arc pools, jewels & lights
+    anim_objects: tuple[str, ...] = (
         "PSU_Argon_Toggle",
         "PSU_Neon_Toggle",
         "Carbon_Valve_Handle",
         "Carbon_Needle_Knob",
         "Hydrogen_Valve_Handle",
         "Argon_Plasma_Core",
-        "Argon_Breakdown_Arcs",
+        *all_breakdown_arc_object_names("argon"),
         "Carbon_Flame_Cone",
         "Carbon_Flame_Plume",
         "Hydrogen_Flame_Vortex",
         "Hydrogen_Flame_Plume",
         "Neon_Plasma_Core",
-        "Neon_Breakdown_Arcs",
+        *all_breakdown_arc_object_names("neon"),
     )
     for oname in anim_objects:
         obj = bpy.data.objects.get(oname)
@@ -908,8 +1001,13 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             if lobj is not None and lobj.data is not None and lobj.data.animation_data is not None:
                 lobj.data.animation_data_clear()
 
+    for jspec in JEWEL_LIGHT_SPECS.values():
+        jlobj = bpy.data.objects.get(jspec["name"])
+        if jlobj is not None and jlobj.data is not None and jlobj.data.animation_data is not None:
+            jlobj.data.animation_data_clear()
+
     # ------------------------------------------------------------------
-    # 1. All 7 RHR Mechanical Actuators (BEZIER ease-in-out)
+    # 1. All 7 RHR Mechanical Actuators + Faceted Jewel Micro Lights
     # ------------------------------------------------------------------
     argon_toggle = bpy.data.objects.get("PSU_Argon_Toggle")
     if argon_toggle is not None:
@@ -931,10 +1029,23 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         [
             (0, 0.0, "CONSTANT"),
             (66, 0.0, "BEZIER"),
-            (70, 18.0, "CONSTANT"),
-            (FRAME_END, 18.0, "CONSTANT"),
+            (70, JEWEL_EMISSION_ON, "CONSTANT"),
+            (FRAME_END, JEWEL_EMISSION_ON, "CONSTANT"),
         ],
     )
+    l_jw_ar = bpy.data.objects.get(JEWEL_LIGHT_SPECS["argon"]["name"])
+    if l_jw_ar is not None and l_jw_ar.data is not None:
+        _keyframe_scalar_prop(
+            l_jw_ar.data,
+            l_jw_ar.data,
+            "energy",
+            [
+                (0, 0.0, "CONSTANT"),
+                (66, 0.0, "BEZIER"),
+                (70, float(JEWEL_LIGHT_SPECS["argon"]["energy"]), "CONSTANT"),
+                (FRAME_END, float(JEWEL_LIGHT_SPECS["argon"]["energy"]), "CONSTANT"),
+            ],
+        )
 
     carbon_valve = bpy.data.objects.get("Carbon_Valve_Handle")
     if carbon_valve is not None:
@@ -1001,43 +1112,46 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         [
             (0, 0.0, "CONSTANT"),
             (522, 0.0, "BEZIER"),
-            (526, 18.0, "CONSTANT"),
-            (FRAME_END, 18.0, "CONSTANT"),
+            (526, JEWEL_EMISSION_ON, "CONSTANT"),
+            (FRAME_END, JEWEL_EMISSION_ON, "CONSTANT"),
         ],
     )
+    l_jw_ne = bpy.data.objects.get(JEWEL_LIGHT_SPECS["neon"]["name"])
+    if l_jw_ne is not None and l_jw_ne.data is not None:
+        _keyframe_scalar_prop(
+            l_jw_ne.data,
+            l_jw_ne.data,
+            "energy",
+            [
+                (0, 0.0, "CONSTANT"),
+                (522, 0.0, "BEZIER"),
+                (526, float(JEWEL_LIGHT_SPECS["neon"]["energy"]), "CONSTANT"),
+                (FRAME_END, float(JEWEL_LIGHT_SPECS["neon"]["energy"]), "CONSTANT"),
+            ],
+        )
 
     # ------------------------------------------------------------------
-    # 2. Act 1 — Argon Breakdown Arcs (f078..f086) & Striated Plasma (f080..f839)
+    # 2. Act 1 — Argon Per-Frame Forked Lightning Arcs (f078..f085) & Volumetric Plasma (f080+)
     # ------------------------------------------------------------------
-    argon_arc = bpy.data.objects.get("Argon_Breakdown_Arcs")
-    if argon_arc is not None:
-        _keyframe_bool_visibility(argon_arc, [(0, True), (78, False), (87, True)])
-        arc_jitters = [
-            (78, math.radians(-12.0), "CONSTANT"),
-            (79, math.radians(14.0), "CONSTANT"),
-            (80, math.radians(-8.0), "CONSTANT"),
-            (81, math.radians(16.0), "CONSTANT"),
-            (82, math.radians(-15.0), "CONSTANT"),
-            (83, math.radians(10.0), "CONSTANT"),
-            (84, math.radians(-6.0), "CONSTANT"),
-            (85, math.radians(12.0), "CONSTANT"),
-            (86, 0.0, "CONSTANT"),
-        ]
-        _keyframe_scalar_prop(argon_arc, argon_arc, "rotation_euler", arc_jitters, index=2)
+    for af in ARGON_ARC_FRAMES:
+        arc_obj = bpy.data.objects.get(breakdown_arc_object_name("argon", af))
+        if arc_obj is not None:
+            arc_obj.rotation_euler = (0.0, 0.0, 0.0)
+            _keyframe_bool_visibility(arc_obj, [(0, True), (af, False), (af + 1, True)])
 
     _keyframe_bsdf_emission(
         "Mat_VFX_Argon_Arc",
         [
             (0, 0.0, "CONSTANT"),
             (77, 0.0, "CONSTANT"),
-            (78, 22.0, "LINEAR"),
-            (79, 48.0, "LINEAR"),
-            (80, 58.0, "LINEAR"),
-            (81, 35.0, "LINEAR"),
-            (82, 50.0, "LINEAR"),
-            (83, 28.0, "LINEAR"),
-            (84, 40.0, "LINEAR"),
-            (85, 18.0, "LINEAR"),
+            (78, 26.0, "LINEAR"),
+            (79, 36.0, "LINEAR"),
+            (80, 42.0, "LINEAR"),
+            (81, 32.0, "LINEAR"),
+            (82, 34.0, "LINEAR"),
+            (83, 24.0, "LINEAR"),
+            (84, 26.0, "LINEAR"),
+            (85, 16.0, "LINEAR"),
             (86, 0.0, "CONSTANT"),
             (FRAME_END, 0.0, "CONSTANT"),
         ],
@@ -1048,18 +1162,21 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         argon_core.scale = (1.0, 1.0, 1.0)
         _keyframe_bool_visibility(argon_core, [(0, True), (80, False)])
 
+    ar_core_nom = VFX_EMISSION_DEFAULTS["Mat_VFX_Argon_Core"]
+    ar_halo_nom = VFX_EMISSION_DEFAULTS["Mat_VFX_Argon_Halo"]
     argon_core_kf: list[tuple[int, float, str]] = [
         (0, 0.0, "CONSTANT"),
         (79, 0.0, "CONSTANT"),
-        (80, 5.0, "LINEAR"),
-        (82, 16.0, "LINEAR"),
-        (86, 26.0, "BEZIER"),
-        (92, 22.0, "LINEAR"),
+        # Subtle pre-ionization haze at f080 so jagged forked lightning bolts dominate inside transparent glass
+        (80, round(ar_core_nom * 0.06, 2), "LINEAR"),
+        (82, round(ar_core_nom * 0.45, 2), "LINEAR"),
+        (86, round(ar_core_nom * 1.16, 2), "BEZIER"),
+        (92, ar_core_nom, "LINEAR"),
     ]
     for f in range(96, FRAME_END + 1, 6):
-        shimmer = 22.0 + 1.0 * math.sin(2.0 * math.pi * (f - 92) / 14.0)
-        argon_core_kf.append((f, round(shimmer, 3), "LINEAR"))
-    argon_core_kf.append((FRAME_END, 22.0, "CONSTANT"))
+        shimmer = ar_core_nom * (1.0 + 0.045 * math.sin(2.0 * math.pi * (f - 92) / 14.0))
+        argon_core_kf.append((f, round(shimmer, 2), "LINEAR"))
+    argon_core_kf.append((FRAME_END, ar_core_nom, "CONSTANT"))
     _keyframe_bsdf_emission("Mat_VFX_Argon_Core", argon_core_kf)
 
     _keyframe_bsdf_emission(
@@ -1067,13 +1184,15 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         [
             (0, 0.0, "CONSTANT"),
             (79, 0.0, "CONSTANT"),
-            (80, 3.5, "LINEAR"),
-            (82, 11.0, "LINEAR"),
-            (86, 18.0, "BEZIER"),
-            (92, 15.0, "CONSTANT"),
-            (FRAME_END, 15.0, "CONSTANT"),
+            (80, round(ar_halo_nom * 0.06, 2), "LINEAR"),
+            (82, round(ar_halo_nom * 0.45, 2), "LINEAR"),
+            (86, round(ar_halo_nom * 1.15, 2), "BEZIER"),
+            (92, ar_halo_nom, "CONSTANT"),
+            (FRAME_END, ar_halo_nom, "CONSTANT"),
         ],
     )
+    _keyframe_volume_advection("Mat_VFX_Argon_Core", 80, FRAME_END, z_delta=-0.42)
+    _keyframe_volume_advection("Mat_VFX_Argon_Halo", 80, FRAME_END, z_delta=-0.34)
 
     l_st_ar = bpy.data.objects.get("Light_Station_Argon")
     if l_st_ar is not None and l_st_ar.data is not None:
@@ -1084,11 +1203,11 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (77, 0.0, "CONSTANT"),
-                (78, 8.0, "LINEAR"),
-                (80, 22.0, "LINEAR"),
-                (84, 18.0, "BEZIER"),
-                (92, 14.0, "CONSTANT"),
-                (FRAME_END, 14.0, "CONSTANT"),
+                (78, 5.5, "LINEAR"),
+                (80, 11.0, "LINEAR"),
+                (84, 13.8, "BEZIER"),
+                (92, 11.2, "CONSTANT"),
+                (FRAME_END, 11.2, "CONSTANT"),
             ],
         )
     l_bn_ar = bpy.data.objects.get("Light_Bench_Argon")
@@ -1100,14 +1219,28 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (79, 0.0, "CONSTANT"),
-                (80, 1.5, "BEZIER"),
-                (92, 4.5, "CONSTANT"),
-                (FRAME_END, 4.5, "CONSTANT"),
+                (80, 1.8, "BEZIER"),
+                (92, 5.2, "CONSTANT"),
+                (FRAME_END, 5.2, "CONSTANT"),
+            ],
+        )
+    l_psu_ar = bpy.data.objects.get("Light_Argon_PSU_Spill")
+    if l_psu_ar is not None and l_psu_ar.data is not None:
+        _keyframe_scalar_prop(
+            l_psu_ar.data,
+            l_psu_ar.data,
+            "energy",
+            [
+                (0, 0.0, "CONSTANT"),
+                (79, 0.0, "CONSTANT"),
+                (80, 1.0, "BEZIER"),
+                (92, 2.6, "CONSTANT"),
+                (FRAME_END, 2.6, "CONSTANT"),
             ],
         )
 
     # ------------------------------------------------------------------
-    # 3. Act 2 — Carbon Flame (5-frame unlit latency f242..f246 -> erupt f247!)
+    # 3. Act 2 — Carbon Volumetric Flame & Smoke (5-frame latency f242..f246 -> erupt f247!)
     # ------------------------------------------------------------------
     carbon_cone = bpy.data.objects.get("Carbon_Flame_Cone")
     if carbon_cone is not None:
@@ -1118,8 +1251,8 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             "scale",
             [
                 (0, 1.0, "CONSTANT"),
-                (247, 0.20, "BEZIER"),
-                (251, 0.92, "BEZIER"),
+                (247, 0.22, "BEZIER"),
+                (251, 0.94, "BEZIER"),
                 (255, 1.05, "BEZIER"),
                 (258, 1.00, "CONSTANT"),
                 (FRAME_END, 1.00, "CONSTANT"),
@@ -1132,9 +1265,9 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         _keyframe_bool_visibility(carbon_plume, [(0, True), (247, False)])
         scale_z_kf: list[tuple[int, float, str]] = [
             (0, 1.0, "CONSTANT"),
-            (247, 0.08, "BEZIER"),
-            (250, 0.55, "BEZIER"),
-            (255, 1.12, "BEZIER"),
+            (247, 0.12, "BEZIER"),
+            (250, 0.58, "BEZIER"),
+            (255, 1.10, "BEZIER"),
             (258, 1.00, "LINEAR"),
         ]
         rot_z_kf: list[tuple[int, float, str]] = [
@@ -1143,22 +1276,25 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         ]
         for f in range(261, FRAME_END + 1, 3):
             phase = (f - 258) / 24.0
-            sz = 1.00 + 0.045 * math.sin(2.0 * math.pi * 2.1 * phase) + 0.025 * math.cos(2.0 * math.pi * 3.7 * phase)
-            rz = 0.075 * math.sin(2.0 * math.pi * 1.6 * phase) + 0.042 * math.cos(2.0 * math.pi * 2.9 * phase)
-            scale_z_kf.append((f, round(max(0.92, min(1.09, sz)), 4), "LINEAR"))
+            sz = 1.00 + 0.038 * math.sin(2.0 * math.pi * 2.1 * phase) + 0.022 * math.cos(2.0 * math.pi * 3.7 * phase)
+            rz = 0.055 * math.sin(2.0 * math.pi * 1.6 * phase) + 0.032 * math.cos(2.0 * math.pi * 2.9 * phase)
+            scale_z_kf.append((f, round(max(0.93, min(1.08, sz)), 4), "LINEAR"))
             rot_z_kf.append((f, round(rz, 4), "LINEAR"))
         _keyframe_scalar_prop(carbon_plume, carbon_plume, "scale", scale_z_kf, index=2)
         _keyframe_scalar_prop(carbon_plume, carbon_plume, "rotation_euler", rot_z_kf, index=2)
 
+    c_cone_nom = VFX_EMISSION_DEFAULTS["Mat_VFX_Carbon_Cone"]
+    c_core_nom = VFX_EMISSION_DEFAULTS["Mat_VFX_Carbon_Plume_Core"]
+    c_outer_nom = VFX_EMISSION_DEFAULTS["Mat_VFX_Carbon_Plume_Outer"]
     _keyframe_bsdf_emission(
         "Mat_VFX_Carbon_Cone",
         [
             (0, 0.0, "CONSTANT"),
             (246, 0.0, "CONSTANT"),
-            (247, 7.0, "LINEAR"),
-            (253, 26.0, "BEZIER"),
-            (258, 22.0, "CONSTANT"),
-            (FRAME_END, 22.0, "CONSTANT"),
+            (247, round(c_cone_nom * 0.32, 2), "LINEAR"),
+            (253, round(c_cone_nom * 1.16, 2), "BEZIER"),
+            (258, c_cone_nom, "CONSTANT"),
+            (FRAME_END, c_cone_nom, "CONSTANT"),
         ],
     )
     _keyframe_bsdf_emission(
@@ -1166,10 +1302,10 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         [
             (0, 0.0, "CONSTANT"),
             (246, 0.0, "CONSTANT"),
-            (247, 4.5, "LINEAR"),
-            (255, 20.0, "BEZIER"),
-            (258, 16.0, "CONSTANT"),
-            (FRAME_END, 16.0, "CONSTANT"),
+            (247, round(c_core_nom * 0.30, 2), "LINEAR"),
+            (255, round(c_core_nom * 1.22, 2), "BEZIER"),
+            (258, c_core_nom, "CONSTANT"),
+            (FRAME_END, c_core_nom, "CONSTANT"),
         ],
     )
     _keyframe_bsdf_emission(
@@ -1177,29 +1313,30 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         [
             (0, 0.0, "CONSTANT"),
             (246, 0.0, "CONSTANT"),
-            (247, 2.5, "LINEAR"),
-            (255, 9.5, "BEZIER"),
-            (258, 7.5, "CONSTANT"),
-            (FRAME_END, 7.5, "CONSTANT"),
+            (247, round(c_outer_nom * 0.35, 2), "LINEAR"),
+            (255, round(c_outer_nom * 1.25, 2), "BEZIER"),
+            (258, c_outer_nom, "CONSTANT"),
+            (FRAME_END, c_outer_nom, "CONSTANT"),
         ],
     )
-    # Upward billowing flame UV scroll (~1.8 cycles/sec over 24.6 s = ~45 cycles)
-    _keyframe_uv_scroll_y("Mat_VFX_Carbon_Plume_Core", 247, FRAME_END, -45.0)
-    _keyframe_uv_scroll_y("Mat_VFX_Carbon_Plume_Outer", 247, FRAME_END, -38.0)
+    # 3D upward volumetric fluid advection + 4D turbulence evolution
+    _keyframe_volume_advection("Mat_VFX_Carbon_Cone", 247, FRAME_END, z_delta=-4.5, w_delta=6.0)
+    _keyframe_volume_advection("Mat_VFX_Carbon_Plume_Core", 247, FRAME_END, z_delta=-26.0, w_delta=8.5)
+    _keyframe_volume_advection("Mat_VFX_Carbon_Plume_Outer", 247, FRAME_END, z_delta=-20.0, w_delta=7.0)
 
     l_st_c = bpy.data.objects.get("Light_Station_Carbon")
     if l_st_c is not None and l_st_c.data is not None:
         c_light_kf: list[tuple[int, float, str]] = [
             (0, 0.0, "CONSTANT"),
             (246, 0.0, "CONSTANT"),
-            (247, 6.0, "LINEAR"),
-            (255, 28.0, "BEZIER"),
-            (258, 22.0, "LINEAR"),
+            (247, 5.2, "LINEAR"),
+            (255, 22.0, "BEZIER"),
+            (258, 17.2, "LINEAR"),
         ]
         for f in range(261, FRAME_END + 1, 3):
             phase = (f - 258) / 24.0
-            e = 22.0 + 1.6 * math.sin(2.0 * math.pi * 2.4 * phase) + 0.9 * math.cos(2.0 * math.pi * 4.1 * phase)
-            c_light_kf.append((f, round(max(19.5, min(24.5, e)), 3), "LINEAR"))
+            e = 17.2 + 1.2 * math.sin(2.0 * math.pi * 2.4 * phase) + 0.70 * math.cos(2.0 * math.pi * 4.1 * phase)
+            c_light_kf.append((f, round(max(15.0, min(19.5, e)), 3), "LINEAR"))
         _keyframe_scalar_prop(l_st_c.data, l_st_c.data, "energy", c_light_kf)
 
     l_bn_c = bpy.data.objects.get("Light_Bench_Carbon")
@@ -1212,13 +1349,13 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
                 (0, 0.0, "CONSTANT"),
                 (246, 0.0, "CONSTANT"),
                 (247, 2.0, "BEZIER"),
-                (258, 6.5, "CONSTANT"),
-                (FRAME_END, 6.5, "CONSTANT"),
+                (258, 6.8, "CONSTANT"),
+                (FRAME_END, 6.8, "CONSTANT"),
             ],
         )
 
     # ------------------------------------------------------------------
-    # 4. Act 3 — Hydrogen Starting Vortex (f401..f413) & Slender Blue Flame (f402..f839)
+    # 4. Act 3 — Hydrogen Volumetric Toroidal Vortex (f401..f413) & Slender Blue Flame (f402+)
     # ------------------------------------------------------------------
     h_vortex = bpy.data.objects.get("Hydrogen_Flame_Vortex")
     if h_vortex is not None:
@@ -1226,15 +1363,17 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         h_x = STATIONS_BY_ID["hydrogen"].x
         h_vortex.location[0] = h_x
         h_vortex.location[1] = 0.0
+        # Slight 3D tilt reveals the hollow toroidal vortex ring in perspective instead of edge-on
+        h_vortex.rotation_euler = (math.radians(20.0), math.radians(-8.0), 0.0)
         _keyframe_scalar_prop(
             h_vortex,
             h_vortex,
             "location",
             [
-                (0, 0.242, "CONSTANT"),
-                (401, 0.242, "BEZIER"),
-                (405, 0.278, "BEZIER"),
-                (413, 0.345, "CONSTANT"),
+                (0, 0.246, "CONSTANT"),
+                (401, 0.246, "BEZIER"),
+                (405, 0.296, "BEZIER"),
+                (413, 0.362, "CONSTANT"),
             ],
             index=2,
         )
@@ -1244,10 +1383,10 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
                 h_vortex,
                 "scale",
                 [
-                    (0, 0.35, "CONSTANT"),
-                    (401, 0.35, "BEZIER"),
-                    (405, 1.00, "BEZIER"),
-                    (413, 1.35, "CONSTANT"),
+                    (0, 0.45, "CONSTANT"),
+                    (401, 0.45, "BEZIER"),
+                    (405, 1.12, "BEZIER"),
+                    (413, 1.48, "CONSTANT"),
                 ],
                 index=axis,
             )
@@ -1257,37 +1396,42 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         [
             (0, 0.0, "CONSTANT"),
             (400, 0.0, "CONSTANT"),
-            (401, 3.0, "BEZIER"),
-            (405, 9.0, "BEZIER"),
+            (401, 78.0, "BEZIER"),
+            (405, 165.0, "BEZIER"),
             (413, 0.0, "CONSTANT"),
             (FRAME_END, 0.0, "CONSTANT"),
         ],
     )
+    _keyframe_volume_advection("Mat_VFX_Hydrogen_Vortex", 401, 413, z_delta=-1.8, w_delta=2.4)
 
     h_plume = bpy.data.objects.get("Hydrogen_Flame_Plume")
     if h_plume is not None:
         _keyframe_bool_visibility(h_plume, [(0, True), (402, False)])
         h_sz_kf: list[tuple[int, float, str]] = [
             (0, 1.0, "CONSTANT"),
-            (402, 0.15, "BEZIER"),
-            (406, 0.75, "BEZIER"),
+            (402, 0.14, "BEZIER"),
+            # Keep nascent plume compact at f405 so floating toroidal vortex ring separates cleanly above nozzle!
+            (405, 0.36, "BEZIER"),
+            (408, 0.78, "BEZIER"),
             (414, 1.00, "LINEAR"),
         ]
         for f in range(418, FRAME_END + 1, 4):
             phase = (f - 414) / 24.0
-            sz = 1.00 + 0.025 * math.sin(2.0 * math.pi * 2.8 * phase)
+            sz = 1.00 + 0.024 * math.sin(2.0 * math.pi * 2.8 * phase)
             h_sz_kf.append((f, round(sz, 4), "LINEAR"))
         _keyframe_scalar_prop(h_plume, h_plume, "scale", h_sz_kf, index=2)
 
+    h_in_nom = VFX_EMISSION_DEFAULTS["Mat_VFX_Hydrogen_Inner"]
+    h_pl_nom = VFX_EMISSION_DEFAULTS["Mat_VFX_Hydrogen_Plume"]
     _keyframe_bsdf_emission(
         "Mat_VFX_Hydrogen_Inner",
         [
             (0, 0.0, "CONSTANT"),
             (401, 0.0, "CONSTANT"),
-            (402, 3.0, "LINEAR"),
-            (406, 11.0, "BEZIER"),
-            (414, 9.5, "CONSTANT"),
-            (FRAME_END, 9.5, "CONSTANT"),
+            (402, round(h_in_nom * 0.28, 2), "LINEAR"),
+            (406, round(h_in_nom * 1.12, 2), "BEZIER"),
+            (414, h_in_nom, "CONSTANT"),
+            (FRAME_END, h_in_nom, "CONSTANT"),
         ],
     )
     _keyframe_bsdf_emission(
@@ -1295,13 +1439,14 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         [
             (0, 0.0, "CONSTANT"),
             (401, 0.0, "CONSTANT"),
-            (402, 1.5, "LINEAR"),
-            (406, 5.5, "BEZIER"),
-            (414, 4.8, "CONSTANT"),
-            (FRAME_END, 4.8, "CONSTANT"),
+            (402, round(h_pl_nom * 0.28, 2), "LINEAR"),
+            (406, round(h_pl_nom * 1.12, 2), "BEZIER"),
+            (414, h_pl_nom, "CONSTANT"),
+            (FRAME_END, h_pl_nom, "CONSTANT"),
         ],
     )
-    _keyframe_uv_scroll_y("Mat_VFX_Hydrogen_Plume", 402, FRAME_END, -44.0)
+    _keyframe_volume_advection("Mat_VFX_Hydrogen_Inner", 402, FRAME_END, z_delta=-6.0, w_delta=5.5)
+    _keyframe_volume_advection("Mat_VFX_Hydrogen_Plume", 402, FRAME_END, z_delta=-28.0, w_delta=7.5)
 
     l_st_h = bpy.data.objects.get("Light_Station_Hydrogen")
     if l_st_h is not None and l_st_h.data is not None:
@@ -1312,10 +1457,10 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (400, 0.0, "CONSTANT"),
-                (401, 2.5, "BEZIER"),
-                (405, 6.5, "BEZIER"),
-                (414, 4.0, "CONSTANT"),
-                (FRAME_END, 4.0, "CONSTANT"),
+                (401, 5.2, "BEZIER"),
+                (405, 11.5, "BEZIER"),
+                (414, 9.2, "CONSTANT"),
+                (FRAME_END, 9.2, "CONSTANT"),
             ],
         )
     l_bn_h = bpy.data.objects.get("Light_Bench_Hydrogen")
@@ -1327,38 +1472,32 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (401, 0.0, "CONSTANT"),
-                (405, 1.8, "BEZIER"),
-                (414, 1.4, "CONSTANT"),
-                (FRAME_END, 1.4, "CONSTANT"),
+                (405, 6.4, "BEZIER"),
+                (414, 6.2, "CONSTANT"),
+                (FRAME_END, 6.2, "CONSTANT"),
             ],
         )
 
     # ------------------------------------------------------------------
-    # 5. Act 4 — Neon Unlit Glass (f000..f535) -> Breakdown Arc (f536..f546) -> Crimson Plasma
+    # 5. Act 4 — Neon Unlit Glass (f000..f535) -> Per-Frame Forked Arcs (f536..f545) -> Crimson Plasma
     # ------------------------------------------------------------------
-    neon_arc = bpy.data.objects.get("Neon_Breakdown_Arcs")
-    if neon_arc is not None:
-        _keyframe_bool_visibility(neon_arc, [(0, True), (536, False), (547, True)])
-        neon_jitters = [
-            (536, math.radians(-8.0), "CONSTANT"),
-            (538, math.radians(9.0), "CONSTANT"),
-            (540, math.radians(-5.0), "CONSTANT"),
-            (542, math.radians(10.0), "CONSTANT"),
-            (544, math.radians(-7.0), "CONSTANT"),
-            (546, 0.0, "CONSTANT"),
-        ]
-        _keyframe_scalar_prop(neon_arc, neon_arc, "rotation_euler", neon_jitters, index=2)
+    for nf in NEON_ARC_FRAMES:
+        n_arc_obj = bpy.data.objects.get(breakdown_arc_object_name("neon", nf))
+        if n_arc_obj is not None:
+            n_arc_obj.rotation_euler = (0.0, 0.0, 0.0)
+            _keyframe_bool_visibility(n_arc_obj, [(0, True), (nf, False), (nf + 1, True)])
 
     _keyframe_bsdf_emission(
         "Mat_VFX_Neon_Arc",
         [
             (0, 0.0, "CONSTANT"),
             (535, 0.0, "CONSTANT"),
-            (536, 26.0, "LINEAR"),
-            (538, 54.0, "LINEAR"),
-            (540, 65.0, "LINEAR"),
-            (542, 46.0, "LINEAR"),
+            (536, 28.0, "LINEAR"),
+            (538, 38.0, "LINEAR"),
+            (540, 45.0, "LINEAR"),
+            (542, 34.0, "LINEAR"),
             (544, 24.0, "LINEAR"),
+            (545, 16.0, "LINEAR"),
             (546, 0.0, "CONSTANT"),
             (FRAME_END, 0.0, "CONSTANT"),
         ],
@@ -1369,18 +1508,22 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         neon_core.scale = (1.0, 1.0, 1.0)
         _keyframe_bool_visibility(neon_core, [(0, True), (538, False)])
 
+    ne_core_nom = VFX_EMISSION_DEFAULTS["Mat_VFX_Neon_Core"]
+    ne_halo_nom = VFX_EMISSION_DEFAULTS["Mat_VFX_Neon_Halo"]
     neon_core_kf: list[tuple[int, float, str]] = [
         (0, 0.0, "CONSTANT"),
         (537, 0.0, "CONSTANT"),
-        (538, 6.0, "LINEAR"),
-        (542, 18.0, "LINEAR"),
-        (546, 29.0, "BEZIER"),
-        (552, 24.0, "LINEAR"),
+        (538, round(ne_core_nom * 0.04, 2), "LINEAR"),
+        # Keep plasma dim at f540 so white-peach forked lightning bolts stand out dramatically in clear glass!
+        (540, round(ne_core_nom * 0.06, 2), "LINEAR"),
+        (543, round(ne_core_nom * 0.58, 2), "LINEAR"),
+        (547, round(ne_core_nom * 1.16, 2), "BEZIER"),
+        (552, ne_core_nom, "LINEAR"),
     ]
     for f in range(558, FRAME_END + 1, 6):
-        shimmer = 24.0 + 1.0 * math.sin(2.0 * math.pi * (f - 552) / 14.0)
-        neon_core_kf.append((f, round(shimmer, 3), "LINEAR"))
-    neon_core_kf.append((FRAME_END, 24.0, "CONSTANT"))
+        shimmer = ne_core_nom * (1.0 + 0.044 * math.sin(2.0 * math.pi * (f - 552) / 14.0))
+        neon_core_kf.append((f, round(shimmer, 2), "LINEAR"))
+    neon_core_kf.append((FRAME_END, ne_core_nom, "CONSTANT"))
     _keyframe_bsdf_emission("Mat_VFX_Neon_Core", neon_core_kf)
 
     _keyframe_bsdf_emission(
@@ -1388,13 +1531,16 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         [
             (0, 0.0, "CONSTANT"),
             (537, 0.0, "CONSTANT"),
-            (538, 4.0, "LINEAR"),
-            (542, 14.0, "LINEAR"),
-            (546, 22.0, "BEZIER"),
-            (552, 18.0, "CONSTANT"),
-            (FRAME_END, 18.0, "CONSTANT"),
+            (538, round(ne_halo_nom * 0.04, 2), "LINEAR"),
+            (540, round(ne_halo_nom * 0.06, 2), "LINEAR"),
+            (543, round(ne_halo_nom * 0.56, 2), "LINEAR"),
+            (547, round(ne_halo_nom * 1.18, 2), "BEZIER"),
+            (552, ne_halo_nom, "CONSTANT"),
+            (FRAME_END, ne_halo_nom, "CONSTANT"),
         ],
     )
+    _keyframe_volume_advection("Mat_VFX_Neon_Core", 538, FRAME_END, z_delta=-0.38)
+    _keyframe_volume_advection("Mat_VFX_Neon_Halo", 538, FRAME_END, z_delta=-0.30)
 
     l_st_ne = bpy.data.objects.get("Light_Station_Neon")
     if l_st_ne is not None and l_st_ne.data is not None:
@@ -1405,11 +1551,11 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (535, 0.0, "CONSTANT"),
-                (536, 10.0, "LINEAR"),
-                (540, 28.0, "LINEAR"),
-                (546, 22.0, "BEZIER"),
-                (552, 18.0, "CONSTANT"),
-                (FRAME_END, 18.0, "CONSTANT"),
+                (536, 7.5, "LINEAR"),
+                (540, 14.0, "LINEAR"),
+                (546, 17.0, "BEZIER"),
+                (552, 14.0, "CONSTANT"),
+                (FRAME_END, 14.0, "CONSTANT"),
             ],
         )
     l_bn_ne = bpy.data.objects.get("Light_Bench_Neon")
@@ -1421,9 +1567,23 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (537, 0.0, "CONSTANT"),
-                (540, 3.0, "BEZIER"),
-                (552, 6.0, "CONSTANT"),
-                (FRAME_END, 6.0, "CONSTANT"),
+                (540, 2.5, "BEZIER"),
+                (552, 5.8, "CONSTANT"),
+                (FRAME_END, 5.8, "CONSTANT"),
+            ],
+        )
+    l_psu_ne = bpy.data.objects.get("Light_Neon_PSU_Spill")
+    if l_psu_ne is not None and l_psu_ne.data is not None:
+        _keyframe_scalar_prop(
+            l_psu_ne.data,
+            l_psu_ne.data,
+            "energy",
+            [
+                (0, 0.0, "CONSTANT"),
+                (537, 0.0, "CONSTANT"),
+                (540, 1.1, "BEZIER"),
+                (552, 2.6, "CONSTANT"),
+                (FRAME_END, 2.6, "CONSTANT"),
             ],
         )
 

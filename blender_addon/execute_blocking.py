@@ -67,6 +67,7 @@ class BridgeServer:
         max_frame_bytes: int = MAX_FRAME_BYTES,
         client_read_timeout: float = CLIENT_READ_TIMEOUT,
         write_drain_timeout: float = WRITE_DRAIN_TIMEOUT,
+        max_clients: int = 64,
         use_log: bool = False,
     ) -> None:
         self._dispatcher = dispatcher
@@ -74,6 +75,7 @@ class BridgeServer:
         self._max_frame_bytes = max_frame_bytes
         self._client_read_timeout = client_read_timeout
         self._write_drain_timeout = write_drain_timeout
+        self._max_clients = max(1, int(max_clients))
         self._use_log = use_log
 
         self._sock: socket.socket | None = None
@@ -215,6 +217,15 @@ class BridgeServer:
                 break
             except OSError:
                 break
+            if len(self._clients) >= self._max_clients:
+                self._log(
+                    f"Rejecting incoming client: max_clients={self._max_clients} limit reached"
+                )
+                try:
+                    conn.close()
+                except OSError:
+                    pass
+                continue
             try:
                 conn.setblocking(False)
                 self._clients[conn] = _ClientState(

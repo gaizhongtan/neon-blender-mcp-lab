@@ -29,9 +29,9 @@ class TestConfigInvariants:
         assert "bmesh" not in sys.modules
         assert "mathutils" not in sys.modules
 
-    def test_m3_assemble_not_created_in_m2(self) -> None:
+    def test_m3_assemble_present(self) -> None:
         repo_root = Path(__file__).resolve().parents[2]
-        assert not (repo_root / "scene_builder" / "assemble.py").exists()
+        assert (repo_root / "scene_builder" / "assemble.py").exists()
 
     def test_canonical_collections_and_objects(self) -> None:
         assert CANONICAL_COLLECTIONS == (
@@ -61,7 +61,7 @@ class TestConfigInvariants:
         assert b.front_chamfer == pytest.approx(0.008)
         assert b.backsplash_y_front == pytest.approx(0.46)
         assert b.backsplash_height == pytest.approx(0.12)
-        assert b.wall_y_front == pytest.approx(0.95)
+        assert b.wall_y_front == pytest.approx(1.35)
         assert b.wall_panel_count == 24
 
     def test_four_station_symmetrical_grid_and_plumbing(self) -> None:

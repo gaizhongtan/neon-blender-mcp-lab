@@ -79,7 +79,7 @@ def _ensure_canonical_collections(scene: Any) -> dict[str, Any]:
 
 
 def _configure_cycles_defaults(scene: Any) -> None:
-    """Configure Cycles CPU + AgX - Punchy + crystal-clear glass transmission bounces."""
+    """Configure Cycles CPU + AgX - Punchy + glass transmission & volumetric bounces."""
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.use_adaptive_sampling = True
@@ -88,7 +88,14 @@ def _configure_cycles_defaults(scene: Any) -> None:
     scene.cycles.glossy_bounces = 4
     scene.cycles.transmission_bounces = 8
     scene.cycles.transparent_max_bounces = 8
-    scene.cycles.volume_bounces = 0
+    scene.cycles.volume_bounces = 2
+    if hasattr(scene.cycles, "volume_step_rate"):
+        scene.cycles.volume_step_rate = 0.50
+    if hasattr(scene.cycles, "volume_max_steps"):
+        scene.cycles.volume_max_steps = 128
+    if hasattr(scene.cycles, "use_animated_seed"):
+        scene.cycles.use_animated_seed = False
+    scene.cycles.sample_clamp_indirect = 8.0
     scene.view_settings.view_transform = "AgX"
     try:
         scene.view_settings.look = "AgX - Punchy"

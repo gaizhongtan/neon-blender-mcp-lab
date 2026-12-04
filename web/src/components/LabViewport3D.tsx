@@ -22,10 +22,15 @@ export interface LabViewport3DProps {
 
 interface GlbBindings {
   root: THREE.Object3D;
+  mixer: THREE.AnimationMixer | null;
+  clipCount: number;
   argonCore: THREE.Object3D[];
+  argonArcs: THREE.Object3D[];
   neonCore: THREE.Object3D[];
+  neonArcs: THREE.Object3D[];
   carbonCone: THREE.Object3D[];
   carbonPlume: THREE.Object3D[];
+  carbonNeedle: THREE.Object3D[];
   hydrogenPlume: THREE.Object3D[];
   hydrogenVortex: THREE.Object3D[];
   argonJewel: THREE.Object3D[];
@@ -45,6 +50,56 @@ interface CameraTween {
   endFov: number;
   elapsed: number;
   duration: number;
+}
+
+/**
+ * Generate a lightweight dark-studio PMREM environment map (overhead softbox + cool/warm rims)
+ * so PBR brass, chrome, tempered steel, and borosilicate glass catch crisp specular reflections.
+ */
+function createDarkLabEnvironment(renderer: THREE.WebGLRenderer): THREE.WebGLRenderTarget | null {
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color('#04060b');
+
+    const addPanel = (
+      w: number,
+      h: number,
+      pos: [number, number, number],
+      lookAt: [number, number, number],
+      colorHex: string,
+      intensity: number
+    ) => {
+      const geo = new THREE.PlaneGeometry(w, h);
+      const col = new THREE.Color(colorHex).multiplyScalar(intensity);
+      const mat = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(pos[0], pos[1], pos[2]);
+      mesh.lookAt(lookAt[0], lookAt[1], lookAt[2]);
+      envScene.add(mesh);
+    };
+
+    // Overhead darkroom strip softbox
+    addPanel(5.2, 1.4, [0, 4.2, 0.4], [0, 0, 0], '#dce8ff', 2.4);
+    // Cool left rim & warm right rim strips for specular glassware & metal edge highlights
+    addPanel(2.0, 2.2, [-4.5, 2.2, -1.6], [0, 0.4, 0], '#8db8ff', 1.9);
+    addPanel(2.0, 2.2, [4.5, 2.2, -1.6], [0, 0.4, 0], '#ffd2a8', 1.8);
+    // Subtle front fill card so brushed plaques & cast-iron embosses stay legible
+    addPanel(4.2, 1.4, [0, 1.4, 4.8], [0, 0.3, 0], '#9ab4dc', 0.95);
+
+    const rt = pmrem.fromScene(envScene, 0.04);
+    envScene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        obj.geometry.dispose();
+        (obj.material as THREE.Material).dispose();
+      }
+    });
+    pmrem.dispose();
+    return rt;
+  } catch {
+    return null;
+  }
 }
 
 function disposeObjectTree(root: THREE.Object3D): void {
@@ -75,13 +130,25 @@ function disposeObjectTree(root: THREE.Object3D): void {
   });
 }
 
-function indexGlbBindings(root: THREE.Object3D): GlbBindings {
+function captureRestTransform(obj: THREE.Object3D): void {
+  obj.userData.baseScale = obj.scale.clone();
+  obj.userData.restRotX = obj.rotation.x;
+  obj.userData.restRotY = obj.rotation.y;
+  obj.userData.restRotZ = obj.rotation.z;
+}
+
+function indexGlbBindings(root: THREE.Object3D, animations: THREE.AnimationClip[] = []): GlbBindings {
   const bindings: GlbBindings = {
     root,
+    mixer: animations.length > 0 ? new THREE.AnimationMixer(root) : null,
+    clipCount: animations.length,
     argonCore: [],
+    argonArcs: [],
     neonCore: [],
+    neonArcs: [],
     carbonCone: [],
     carbonPlume: [],
+    carbonNeedle: [],
     hydrogenPlume: [],
     hydrogenVortex: [],
     argonJewel: [],
@@ -96,32 +163,59 @@ function indexGlbBindings(root: THREE.Object3D): GlbBindings {
     const name = obj.name || '';
     if (obj instanceof THREE.Light) {
       // Attenuate Blender KHR_lights_punctual so they complement rather than blow out darkroom lighting
-      obj.intensity = Math.min(obj.intensity * 0.15, 2.5);
+      obj.intensity = Math.min(obj.intensity * 0.14, 2.2);
     }
-    if (/^Argon_Plasma_Core$/i.test(name) || /argon.*(plasma|core|glow|arc)/i.test(name)) {
+
+    // W1: Strictly separate transient per-frame fractal breakdown arcs from steady plasma cores!
+    if (/argon.*(breakdown|arc|spark)/i.test(name)) {
+      obj.visible = false;
+      bindings.argonArcs.push(obj);
+    } else if (/neon.*(breakdown|arc|spark)/i.test(name)) {
+      obj.visible = false;
+      bindings.neonArcs.push(obj);
+    } else if (
+      /^Argon_Plasma_Core$/i.test(name) ||
+      (/argon.*(plasma|core|glow)/i.test(name) && !/(breakdown|arc|spark)/i.test(name))
+    ) {
+      captureRestTransform(obj);
       bindings.argonCore.push(obj);
-    } else if (/^Neon_Plasma_Core$/i.test(name) || /neon.*(plasma|core|glow|arc)/i.test(name)) {
+    } else if (
+      /^Neon_Plasma_Core$/i.test(name) ||
+      (/neon.*(plasma|core|glow)/i.test(name) && !/(breakdown|arc|spark)/i.test(name))
+    ) {
+      captureRestTransform(obj);
       bindings.neonCore.push(obj);
     } else if (/^Carbon_Flame_Cone$/i.test(name) || /carbon.*cone/i.test(name)) {
+      captureRestTransform(obj);
       bindings.carbonCone.push(obj);
     } else if (/^Carbon_Flame_Plume$/i.test(name) || /carbon.*(flame|plume)/i.test(name)) {
-      obj.userData.baseScale = obj.scale.clone();
+      captureRestTransform(obj);
       bindings.carbonPlume.push(obj);
+    } else if (/^Carbon_Needle_Knob$/i.test(name)) {
+      captureRestTransform(obj);
+      bindings.carbonNeedle.push(obj);
     } else if (/^Hydrogen_Flame_Vortex$/i.test(name) || /hydrogen.*vortex/i.test(name)) {
+      captureRestTransform(obj);
+      obj.visible = false;
       bindings.hydrogenVortex.push(obj);
     } else if (/^Hydrogen_Flame_Plume$/i.test(name) || /hydrogen.*(flame|plume)/i.test(name)) {
+      captureRestTransform(obj);
       bindings.hydrogenPlume.push(obj);
     } else if (/^PSU_Argon_Jewel$/i.test(name)) {
       bindings.argonJewel.push(obj);
     } else if (/^PSU_Neon_Jewel$/i.test(name)) {
       bindings.neonJewel.push(obj);
     } else if (/^PSU_Argon_Toggle$/i.test(name)) {
+      captureRestTransform(obj);
       bindings.argonToggle.push(obj);
     } else if (/^PSU_Neon_Toggle$/i.test(name)) {
+      captureRestTransform(obj);
       bindings.neonToggle.push(obj);
     } else if (/^Carbon_Valve_Handle$/i.test(name)) {
+      captureRestTransform(obj);
       bindings.carbonValve.push(obj);
     } else if (/^Hydrogen_Valve_Handle$/i.test(name)) {
+      captureRestTransform(obj);
       bindings.hydrogenValve.push(obj);
     }
   });
@@ -294,6 +388,8 @@ export function LabViewport3D({
   const stationsRef = useRef<Record<ElementId, StationState>>(stations);
   const bloomEnabledRef = useRef<boolean>(bloomEnabled);
   const activeCameraRef = useRef<string>(activeCamera);
+  const glbUrlRef = useRef<string | null>(glbUrl);
+  const glbRevisionRef = useRef<number>(glbRevision);
 
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [contextLost, setContextLost] = useState(false);
@@ -317,6 +413,8 @@ export function LabViewport3D({
   }, [activeCamera, resetSignal]);
 
   useEffect(() => {
+    glbUrlRef.current = glbUrl;
+    glbRevisionRef.current = glbRevision;
     loadGlbRef.current?.(glbUrl, glbRevision);
   }, [glbUrl, glbRevision]);
 
@@ -328,10 +426,16 @@ export function LabViewport3D({
     const container = containerRef.current;
     if (!container) return;
 
-    // Create canvas imperatively inside effect to avoid React StrictMode stale WebGL context collisions.
-    const canvas = document.createElement('canvas');
-    canvas.className = 'lab-webgl-canvas';
-    canvas.setAttribute('aria-label', 'Interactive Three.js 3D Dark Laboratory Viewport');
+    let disposed = false;
+    let innerCleanup: (() => void) | null = null;
+
+    const bootViewport = (): (() => void) | null => {
+      if (disposed) return null;
+
+      // Create canvas imperatively inside effect to avoid React StrictMode stale WebGL context collisions.
+      const canvas = document.createElement('canvas');
+      canvas.className = 'lab-webgl-canvas';
+      canvas.setAttribute('aria-label', 'Interactive Three.js 3D Dark Laboratory Viewport');
 
     const ctxOpts: WebGLContextAttributes = {
       alpha: false,
@@ -352,7 +456,7 @@ export function LabViewport3D({
     if (!gl) {
       setWebglUnavailable(true);
       setAssetMode('schematic');
-      return;
+      return null;
     }
 
     setWebglUnavailable(false);
@@ -372,7 +476,7 @@ export function LabViewport3D({
       canvas.remove();
       setWebglUnavailable(true);
       setAssetMode('schematic');
-      return;
+      return null;
     }
 
     let rendererInfo = '';
@@ -394,10 +498,24 @@ export function LabViewport3D({
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    if ('transmissionResolutionScale' in renderer) {
+      (renderer as THREE.WebGLRenderer & { transmissionResolutionScale: number }).transmissionResolutionScale =
+        isSoftwareRenderer ? 0.25 : 0.75;
+    }
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#06080e');
     scene.fog = new THREE.FogExp2('#06080e', 0.14);
+
+    // W3: Attach dark-studio PMREM environment on hardware GPUs; on software WebGL (SwiftShader)
+    // use a lightweight HemisphereLight so initial mount never freezes main-thread /api/scene hydration.
+    const envRT = !isSoftwareRenderer ? createDarkLabEnvironment(renderer) : null;
+    if (envRT) {
+      scene.environment = envRT.texture;
+    } else if (isSoftwareRenderer) {
+      const hemi = new THREE.HemisphereLight('#b8ccf0', '#181c26', 0.85);
+      scene.add(hemi);
+    }
 
     const initialPreset = getCameraPreset(activeCameraRef.current);
     const camera = new THREE.PerspectiveCamera(
@@ -417,40 +535,43 @@ export function LabViewport3D({
     controls.target.copy(blToThree(initialPreset.target));
     controls.update();
 
-    // Post-processing composer (RenderPass -> half-res UnrealBloomPass -> OutputPass) with graceful fallback
+    // Post-processing composer (RenderPass -> half-res UnrealBloomPass -> OutputPass) on hardware GPUs;
+    // software rasterizers (SwiftShader/llvmpipe) render directly to keep main-thread & screenshot latency responsive.
     let composer: EffectComposer | null = null;
     let bloomPass: UnrealBloomPass | null = null;
     let outputPass: OutputPass | null = null;
-    try {
-      composer = new EffectComposer(renderer);
-      const renderPass = new RenderPass(scene, camera);
-      bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(Math.max(128, Math.floor(initialW / 2)), Math.max(128, Math.floor(initialH / 2))),
-        0.34,
-        0.32,
-        0.85
-      );
-      outputPass = new OutputPass();
-      composer.addPass(renderPass);
-      composer.addPass(bloomPass);
-      composer.addPass(outputPass);
-    } catch {
-      if (outputPass) {
-        outputPass.dispose();
-        outputPass = null;
-      }
-      if (bloomPass) {
-        bloomPass.dispose();
-        bloomPass = null;
-      }
-      if (composer) {
-        composer.dispose();
-        composer = null;
+    if (!isSoftwareRenderer) {
+      try {
+        composer = new EffectComposer(renderer);
+        const renderPass = new RenderPass(scene, camera);
+        bloomPass = new UnrealBloomPass(
+          new THREE.Vector2(Math.max(128, Math.floor(initialW / 2)), Math.max(128, Math.floor(initialH / 2))),
+          0.34,
+          0.32,
+          0.85
+        );
+        outputPass = new OutputPass();
+        composer.addPass(renderPass);
+        composer.addPass(bloomPass);
+        composer.addPass(outputPass);
+      } catch {
+        if (outputPass) {
+          outputPass.dispose();
+          outputPass = null;
+        }
+        if (bloomPass) {
+          bloomPass.dispose();
+          bloomPass = null;
+        }
+        if (composer) {
+          composer.dispose();
+          composer = null;
+        }
       }
     }
 
     // 4 calibrated elemental station PointLights active in BOTH GLB & procedural modes
-    const ambientFill = new THREE.AmbientLight('#121828', 0.48);
+    const ambientFill = new THREE.AmbientLight('#121828', 0.42);
     scene.add(ambientFill);
 
     const argonLight = new THREE.PointLight('#8a6bff', 1.6, 1.65, 2.0);
@@ -476,6 +597,17 @@ export function LabViewport3D({
     let activeGlb: GlbBindings | null = null;
     let activeAbort: AbortController | null = null;
     let currentTween: CameraTween | null = null;
+
+    // Edge-transition timers for Live GLB breakdown arc bursts & Hydrogen vortex puffs
+    const prevGlbEnabled: Record<ElementId, boolean> = {
+      argon: stationsRef.current.argon.enabled,
+      carbon: stationsRef.current.carbon.enabled,
+      hydrogen: stationsRef.current.hydrogen.enabled,
+      neon: stationsRef.current.neon.enabled,
+    };
+    let glbArgonArcTimer = 0;
+    let glbNeonArcTimer = 0;
+    let glbHydrogenVortexTimer = 0;
 
     const cancelTween = () => {
       currentTween = null;
@@ -515,6 +647,7 @@ export function LabViewport3D({
 
     const clearGlb = () => {
       if (activeGlb) {
+        activeGlb.mixer?.stopAllAction();
         scene.remove(activeGlb.root);
         disposeObjectTree(activeGlb.root);
         activeGlb = null;
@@ -559,14 +692,17 @@ export function LabViewport3D({
                 return;
               }
               if (activeGlb) {
+                activeGlb.mixer?.stopAllAction();
                 scene.remove(activeGlb.root);
                 disposeObjectTree(activeGlb.root);
               }
-              activeGlb = indexGlbBindings(gltf.scene);
+              activeGlb = indexGlbBindings(gltf.scene, gltf.animations);
               scene.add(gltf.scene);
               procedural.root.visible = false;
               setAssetMode('glb');
-              setGlbStatusText('Live Blender GLB');
+              setGlbStatusText(
+                activeGlb.clipCount > 0 ? 'Live Blender GLB (Anim)' : 'Live Blender GLB'
+              );
             },
             () => {
               if (!controller.signal.aborted) {
@@ -583,8 +719,8 @@ export function LabViewport3D({
     };
 
     loadGlbRef.current = loadGlb;
-    if (glbUrl) {
-      loadGlb(glbUrl, glbRevision);
+    if (glbUrlRef.current) {
+      loadGlb(glbUrlRef.current, glbRevisionRef.current);
     }
 
     let isContextLost = false;
@@ -631,14 +767,16 @@ export function LabViewport3D({
     resizeObserver.observe(container);
 
     let rafId = 0;
+    let initTimerId = 0;
     let prevMs = performance.now();
+    let lastRenderEndMs = 0;
     const startMs = prevMs;
-    const minFrameMs = isSoftwareRenderer ? 65 : 0;
+    const minIdleMs = isSoftwareRenderer ? 450 : 0;
 
     const animate = (nowMs: number) => {
       rafId = window.requestAnimationFrame(animate);
       if (isContextLost || isTabHidden) return;
-      if (minFrameMs > 0 && nowMs - prevMs < minFrameMs) return;
+      if (minIdleMs > 0 && nowMs - lastRenderEndMs < minIdleMs) return;
 
       const dtSec = Math.min((nowMs - prevMs) / 1000, 0.1);
       prevMs = nowMs;
@@ -678,39 +816,107 @@ export function LabViewport3D({
       }
 
       if (activeGlb) {
-        setEmissiveOnObjects(activeGlb.argonCore, st.argon.enabled && st.argon.intensity > 0.01, argonEff * 3.5);
-        setEmissiveOnObjects(activeGlb.neonCore, st.neon.enabled && st.neon.intensity > 0.01, neonEff * 3.8);
-        setEmissiveOnObjects(activeGlb.carbonCone, st.carbon.enabled && st.carbon.intensity > 0.01, carbonEff * 2.6);
-        setEmissiveOnObjects(activeGlb.carbonPlume, st.carbon.enabled && st.carbon.intensity > 0.01, carbonEff * 3.2);
-        setEmissiveOnObjects(activeGlb.hydrogenPlume, st.hydrogen.enabled && st.hydrogen.intensity > 0.01, hydrogenEff * 1.8);
-        setEmissiveOnObjects(activeGlb.hydrogenVortex, false, 0);
+        // Detect OFF -> ON station switches for transient breakdown arcs & Hydrogen vortex puff
+        if (st.argon.enabled && !prevGlbEnabled.argon) glbArgonArcTimer = 0.36;
+        if (st.neon.enabled && !prevGlbEnabled.neon) glbNeonArcTimer = 0.42;
+        if (st.hydrogen.enabled && !prevGlbEnabled.hydrogen) glbHydrogenVortexTimer = 0.46;
+        prevGlbEnabled.argon = st.argon.enabled;
+        prevGlbEnabled.carbon = st.carbon.enabled;
+        prevGlbEnabled.hydrogen = st.hydrogen.enabled;
+        prevGlbEnabled.neon = st.neon.enabled;
 
+        glbArgonArcTimer = Math.max(0, glbArgonArcTimer - dtSec);
+        glbNeonArcTimer = Math.max(0, glbNeonArcTimer - dtSec);
+        glbHydrogenVortexTimer = Math.max(0, glbHydrogenVortexTimer - dtSec);
+
+        const arShimmer = 1 + 0.04 * Math.sin(timeSec * 12.5);
+        const neShimmer = 1 + 0.04 * Math.sin(timeSec * 13.8 + 1.1);
+        const argonOn = st.argon.enabled && st.argon.intensity > 0.01 && st.argon.voltage_kv >= 1.2;
+        const neonOn = st.neon.enabled && st.neon.intensity > 0.01 && st.neon.voltage_kv >= 1.2;
+        const carbonOn = st.carbon.enabled && st.carbon.intensity > 0.01;
+        const hydrogenOn = st.hydrogen.enabled && st.hydrogen.intensity > 0.01;
+
+        setEmissiveOnObjects(activeGlb.argonCore, argonOn, argonEff * 3.6 * arShimmer);
+        setEmissiveOnObjects(activeGlb.neonCore, neonOn, neonEff * 3.9 * neShimmer);
+        setEmissiveOnObjects(activeGlb.carbonCone, carbonOn, carbonEff * 2.8);
+        setEmissiveOnObjects(activeGlb.carbonPlume, carbonOn, carbonEff * 3.4);
+        setEmissiveOnObjects(activeGlb.hydrogenPlume, hydrogenOn, hydrogenEff * 1.9);
+
+        // W1/W5: Cycle per-frame fractal breakdown arcs briefly on ignition, strictly hidden in steady state
+        const showArArc = argonOn && glbArgonArcTimer > 0.01 && activeGlb.argonArcs.length > 0;
+        const arIdx = showArArc
+          ? Math.floor(((0.36 - glbArgonArcTimer) / 0.36) * activeGlb.argonArcs.length) % activeGlb.argonArcs.length
+          : -1;
+        activeGlb.argonArcs.forEach((arc, i) => {
+          setEmissiveOnObjects([arc], showArArc && i === arIdx, 18.0);
+        });
+
+        const showNeArc = neonOn && glbNeonArcTimer > 0.01 && activeGlb.neonArcs.length > 0;
+        const neIdx = showNeArc
+          ? Math.floor(((0.42 - glbNeonArcTimer) / 0.42) * activeGlb.neonArcs.length) % activeGlb.neonArcs.length
+          : -1;
+        activeGlb.neonArcs.forEach((arc, i) => {
+          setEmissiveOnObjects([arc], showNeArc && i === neIdx, 20.0);
+        });
+
+        // Hydrogen starting vortex puff during OFF -> ON ignition
+        const showHVortex = hydrogenOn && glbHydrogenVortexTimer > 0.01;
+        setEmissiveOnObjects(activeGlb.hydrogenVortex, showHVortex, showHVortex ? 4.5 * (glbHydrogenVortexTimer / 0.46) : 0);
+        for (const v of activeGlb.hydrogenVortex) {
+          if (showHVortex) {
+            const p = 1.0 - glbHydrogenVortexTimer / 0.46;
+            const sc = 0.55 + p * 0.95;
+            v.scale.set(sc, sc, sc);
+          }
+        }
+
+        // Flame scale & sway flicker (preserves GLB rest baseScale)
         for (const obj of activeGlb.carbonPlume) {
           const base = obj.userData.baseScale as THREE.Vector3 | undefined;
-          const s = 1 + 0.045 * Math.sin(timeSec * 14.0) * st.carbon.flame_turbulence;
+          const s = 1 + 0.045 * Math.sin(timeSec * 14.0) * Math.min(st.carbon.flame_turbulence, 3.0);
           if (base instanceof THREE.Vector3) {
             obj.scale.set(base.x, base.y * s, base.z);
           } else {
             obj.scale.set(1, s, 1);
           }
         }
+        for (const obj of activeGlb.hydrogenPlume) {
+          const base = obj.userData.baseScale as THREE.Vector3 | undefined;
+          const s = 1 + 0.025 * Math.sin(timeSec * 19.0) * Math.min(st.hydrogen.flame_turbulence, 3.0);
+          if (base instanceof THREE.Vector3) {
+            obj.scale.set(base.x, base.y * s, base.z);
+          } else {
+            obj.scale.set(1, s, 1);
+          }
+        }
+
+        // Faceted pilot jewel glow & smooth RHR actuator kinematics (W2)
         for (const jewel of activeGlb.argonJewel) {
-          setEmissiveOnObjects([jewel], true, st.argon.enabled ? 2.4 : 0.0);
+          setEmissiveOnObjects([jewel], true, st.argon.enabled ? 2.1 : 0.0);
         }
         for (const jewel of activeGlb.neonJewel) {
-          setEmissiveOnObjects([jewel], true, st.neon.enabled ? 2.4 : 0.0);
+          setEmissiveOnObjects([jewel], true, st.neon.enabled ? 2.1 : 0.0);
         }
+        const lerpAlpha = Math.min(1, dtSec * 12);
         for (const toggle of activeGlb.argonToggle) {
-          toggle.rotation.x = st.argon.enabled ? -0.38 : 0.38;
+          toggle.rotation.x = THREE.MathUtils.lerp(toggle.rotation.x, st.argon.enabled ? -0.384 : 0.384, lerpAlpha);
         }
         for (const toggle of activeGlb.neonToggle) {
-          toggle.rotation.x = st.neon.enabled ? -0.38 : 0.38;
+          toggle.rotation.x = THREE.MathUtils.lerp(toggle.rotation.x, st.neon.enabled ? -0.384 : 0.384, lerpAlpha);
         }
         for (const valve of activeGlb.carbonValve) {
-          valve.rotation.y = st.carbon.enabled ? 0 : -Math.PI / 2;
+          valve.rotation.y = THREE.MathUtils.lerp(valve.rotation.y, st.carbon.enabled ? 0 : -Math.PI / 2, lerpAlpha);
         }
         for (const valve of activeGlb.hydrogenValve) {
-          valve.rotation.y = st.hydrogen.enabled ? 0 : -Math.PI / 2;
+          valve.rotation.y = THREE.MathUtils.lerp(valve.rotation.y, st.hydrogen.enabled ? 0 : -Math.PI / 2, lerpAlpha);
+        }
+        for (const needle of activeGlb.carbonNeedle) {
+          const restX = typeof needle.userData.restRotX === 'number' ? needle.userData.restRotX : 0;
+          needle.rotation.x = THREE.MathUtils.lerp(
+            needle.rotation.x,
+            st.carbon.enabled ? restX + 0.611 : restX,
+            lerpAlpha
+          );
         }
       }
 
@@ -719,18 +925,30 @@ export function LabViewport3D({
       } else {
         renderer.render(scene, camera);
       }
+      lastRenderEndMs = performance.now();
     };
 
-    // Render first frame synchronously so initial paint & snapshots are never blank
-    procedural.update(stationsRef.current, 0, 0.016);
-    if (composer && bloomEnabledRef.current) {
-      composer.render();
+    // Render first frame synchronously on hardware GPUs; on software WebGL (SwiftShader), yield
+    // 80ms first so App.tsx finishes /api/health + /api/scene hydration before shader compilation.
+    const paintInitialFrame = () => {
+      procedural.update(stationsRef.current, 0, 0.016);
+      if (composer && bloomEnabledRef.current) {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
+      lastRenderEndMs = performance.now();
+      rafId = window.requestAnimationFrame(animate);
+    };
+
+    if (isSoftwareRenderer) {
+      initTimerId = window.setTimeout(paintInitialFrame, 80);
     } else {
-      renderer.render(scene, camera);
+      paintInitialFrame();
     }
-    rafId = window.requestAnimationFrame(animate);
 
     return () => {
+      if (initTimerId) window.clearTimeout(initTimerId);
       window.cancelAnimationFrame(rafId);
       triggerCameraRef.current = null;
       loadGlbRef.current = null;
@@ -742,16 +960,39 @@ export function LabViewport3D({
       controls.removeEventListener('start', cancelTween);
       controls.dispose();
       if (activeGlb) {
+        activeGlb.mixer?.stopAllAction();
         scene.remove(activeGlb.root);
         disposeObjectTree(activeGlb.root);
       }
       scene.remove(procedural.root);
       procedural.dispose();
+      if (envRT) {
+        scene.environment = null;
+        envRT.dispose();
+      }
       if (outputPass) outputPass.dispose();
       if (bloomPass) bloomPass.dispose();
       if (composer) composer.dispose();
       renderer.dispose();
       canvas.remove();
+    };
+    };
+
+    // Defer heavy WebGL/SwiftShader bootstrap by 120ms so parent App.tsx completes /api/health
+    // and /api/scene hydration (mounting <video>, hero plates & MCP tools) before software GL compiles shaders.
+    const bootTimer = window.setTimeout(() => {
+      if (!disposed) {
+        innerCleanup = bootViewport();
+      }
+    }, 120);
+
+    return () => {
+      disposed = true;
+      window.clearTimeout(bootTimer);
+      if (innerCleanup) {
+        innerCleanup();
+        innerCleanup = null;
+      }
     };
   }, []);
 

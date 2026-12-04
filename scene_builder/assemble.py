@@ -88,6 +88,7 @@ from .vfx import (
     build_vfx_and_lights,
     configure_station_internal,
     get_persisted_stations_state,
+    temporary_gltf_vfx_proxies,
 )
 
 _ALLOWED_STATION_KEYS: frozenset[str] = frozenset(
@@ -1040,30 +1041,43 @@ def _configure_cycles_for_m3_render(
     scene.cycles.blur_glossy = 1.0
     if hasattr(scene.cycles, "use_light_tree"):
         scene.cycles.use_light_tree = False
+    if hasattr(scene.cycles, "volume_biased"):
+        scene.cycles.volume_biased = True
 
-    # Choose optimal bounce & OIDN profile per workload (verified in m3_r7_exp3)
+    # Choose optimal bounce, volume step-rate & OIDN profile per workload
+    if hasattr(scene.cycles, "use_animated_seed"):
+        scene.cycles.use_animated_seed = False
+
     if is_final:
-        scene.cycles.max_bounces = int(params.get("max_bounces", 6))
-        scene.cycles.diffuse_bounces = 2
-        scene.cycles.glossy_bounces = 3
-        scene.cycles.transmission_bounces = 6
+        scene.cycles.max_bounces = int(params.get("max_bounces", 8))
+        scene.cycles.diffuse_bounces = 3
+        scene.cycles.glossy_bounces = 4
+        scene.cycles.transmission_bounces = 8
         scene.cycles.transparent_max_bounces = 8
-        scene.cycles.volume_bounces = 0
-        scene.cycles.sample_clamp_indirect = 10.0
+        scene.cycles.volume_bounces = int(params.get("volume_bounces", 1))
+        if hasattr(scene.cycles, "volume_step_rate"):
+            scene.cycles.volume_step_rate = float(params.get("volume_step_rate", 0.70))
+        if hasattr(scene.cycles, "volume_max_steps"):
+            scene.cycles.volume_max_steps = int(params.get("volume_max_steps", 64))
+        scene.cycles.sample_clamp_indirect = 8.0
         if hasattr(scene.cycles, "use_fast_gi"):
             scene.cycles.use_fast_gi = False
-        oidn_quality = str(params.get("oidn_quality", "BALANCED"))
-        oidn_prefilter = str(params.get("oidn_prefilter", "FAST"))
+        oidn_quality = str(params.get("oidn_quality", "HIGH"))
+        oidn_prefilter = str(params.get("oidn_prefilter", "ACCURATE"))
         glare_quality = str(params.get("glare_quality", "High"))
     elif samples <= 6:
-        # Fast genuine Cycles CPU film-frame profile (m3_r7_exp3: ~2.7 CPU-s/frame @ 640x360 s2)
-        scene.cycles.max_bounces = int(params.get("max_bounces", 2))
+        # Fast genuine Cycles CPU film/preview profile (emissive volumes remain crisp with 0 multi-scatter)
+        scene.cycles.max_bounces = int(params.get("max_bounces", 3))
         scene.cycles.diffuse_bounces = 1
-        scene.cycles.glossy_bounces = 1
-        scene.cycles.transmission_bounces = 4
+        scene.cycles.glossy_bounces = 2
+        scene.cycles.transmission_bounces = 6
         scene.cycles.transparent_max_bounces = 8
-        scene.cycles.volume_bounces = 0
-        scene.cycles.sample_clamp_indirect = 5.0
+        scene.cycles.volume_bounces = int(params.get("volume_bounces", 0))
+        if hasattr(scene.cycles, "volume_step_rate"):
+            scene.cycles.volume_step_rate = float(params.get("volume_step_rate", 2.0))
+        if hasattr(scene.cycles, "volume_max_steps"):
+            scene.cycles.volume_max_steps = int(params.get("volume_max_steps", 24))
+        scene.cycles.sample_clamp_indirect = 6.0
         if hasattr(scene.cycles, "use_fast_gi"):
             scene.cycles.use_fast_gi = bool(params.get("use_fast_gi", True))
         if hasattr(scene.cycles, "ao_bounces"):
@@ -1075,13 +1089,17 @@ def _configure_cycles_for_m3_render(
         glare_quality = str(params.get("glare_quality", "Low"))
     else:
         # Interactive preview profile
-        scene.cycles.max_bounces = int(params.get("max_bounces", 4))
+        scene.cycles.max_bounces = int(params.get("max_bounces", 6))
         scene.cycles.diffuse_bounces = 2
-        scene.cycles.glossy_bounces = 2
-        scene.cycles.transmission_bounces = 4
+        scene.cycles.glossy_bounces = 3
+        scene.cycles.transmission_bounces = 6
         scene.cycles.transparent_max_bounces = 8
-        scene.cycles.volume_bounces = 0
-        scene.cycles.sample_clamp_indirect = 10.0
+        scene.cycles.volume_bounces = int(params.get("volume_bounces", 0))
+        if hasattr(scene.cycles, "volume_step_rate"):
+            scene.cycles.volume_step_rate = float(params.get("volume_step_rate", 1.35))
+        if hasattr(scene.cycles, "volume_max_steps"):
+            scene.cycles.volume_max_steps = int(params.get("volume_max_steps", 36))
+        scene.cycles.sample_clamp_indirect = 8.0
         if hasattr(scene.cycles, "use_fast_gi"):
             scene.cycles.use_fast_gi = False
         oidn_quality = str(params.get("oidn_quality", "FAST"))
@@ -1428,11 +1446,23 @@ def _cmd_render_final_m3(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def _cmd_export_scene_m3(params: dict[str, Any]) -> dict[str, Any]:
-    """Delegate directly to M1's hardened export handler after rejecting Blender ``//`` and ``\\`` paths."""
+    """Export scene with M1 guardrails, swapping Cycles volumes to glTF HDR proxies for GLB/glTF."""
     raw_output_path = params.get("output_path")
     _reject_blender_relative_path(raw_output_path, "export_scene")
     if isinstance(raw_output_path, str) and raw_output_path.strip():
         _reject_blender_relative_path(os.path.abspath(raw_output_path), "export_scene")
+
+    fmt = str(params.get("format", "")).lower().lstrip(".")
+    if fmt in ("glb", "gltf"):
+        import bpy
+
+        has_vol_mats = any(
+            bpy.data.materials.get(mname) is not None
+            for mname in ("Mat_VFX_Argon_Core", "Mat_VFX_Carbon_Plume_Core", "Mat_VFX_Neon_Core")
+        )
+        if has_vol_mats:
+            with temporary_gltf_vfx_proxies(bpy):
+                return _m1_export_scene(params)
     return _m1_export_scene(params)
 
 

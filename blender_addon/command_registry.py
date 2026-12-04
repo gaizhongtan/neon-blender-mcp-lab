@@ -2232,6 +2232,18 @@ def _render_still(
     output_path = params.get("output_path")
     if not isinstance(output_path, str) or not output_path.strip():
         raise CommandError(ERROR_INVALID_PARAMS, "'output_path' must be provided")
+    width = int(params.get("width", default_width))
+    height = int(params.get("height", default_height))
+    samples = int(params.get("samples", default_samples))
+    if width < 16 or height < 16 or width > 8192 or height > 8192:
+        raise CommandError(ERROR_INVALID_PARAMS, f"Invalid render resolution: {width}x{height}")
+    if samples < 1 or samples > 4096:
+        raise CommandError(ERROR_INVALID_PARAMS, f"Invalid sample count: {samples}")
+    frame_raw = params.get("frame")
+    if frame_raw is not None:
+        if isinstance(frame_raw, bool) or not isinstance(frame_raw, int) or frame_raw < 0 or frame_raw > 1_048_574:
+            raise CommandError(ERROR_INVALID_PARAMS, f"Invalid render frame: {frame_raw!r}")
+
     output_path, output_dir = _assert_safe_output_path_pre_mkdir(output_path, "render output")
     os.makedirs(output_dir, exist_ok=True)
     real_output_dir = os.path.realpath(output_dir)
@@ -2252,14 +2264,6 @@ def _render_still(
                 ERROR_SANDBOX_VIOLATION,
                 f"Render output path escapes target directory via file extension: {png_out!r}",
             )
-
-    width = int(params.get("width", default_width))
-    height = int(params.get("height", default_height))
-    samples = int(params.get("samples", default_samples))
-    if width < 16 or height < 16 or width > 8192 or height > 8192:
-        raise CommandError(ERROR_INVALID_PARAMS, f"Invalid render resolution: {width}x{height}")
-    if samples < 1 or samples > 4096:
-        raise CommandError(ERROR_INVALID_PARAMS, f"Invalid sample count: {samples}")
 
     _assert_no_forbidden_compositor_output_nodes(bpy)
 
@@ -2479,11 +2483,20 @@ def _cmd_export_scene(params: dict[str, Any]) -> dict[str, Any]:
                 ("export_image_webp_fallback", False),
                 ("export_unused_images", False),
                 ("export_unused_textures", False),
+                ("export_animations", True),
                 ("will_save_settings", False),
             ):
                 if key in gltf_props:
                     gltf_kwargs[key] = val
-            bpy.ops.export_scene.gltf(**gltf_kwargs)
+            proxy_cm: Any = contextlib.nullcontext()
+            try:
+                from scene_builder.vfx import temporary_gltf_vfx_proxies  # type: ignore[import-not-found]
+
+                proxy_cm = temporary_gltf_vfx_proxies(bpy)
+            except Exception:
+                proxy_cm = contextlib.nullcontext()
+            with proxy_cm:
+                bpy.ops.export_scene.gltf(**gltf_kwargs)
         elif fmt == "blend":
             bpy.ops.wm.save_as_mainfile(filepath=output_path, copy=True)
         elif fmt == "obj":

@@ -169,20 +169,21 @@ function createHeatBluedBarrelTexture(): THREE.CanvasTexture {
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    // Vertical thermal-tempering oxidation gradient along steel barrel (bottom -> top)
+    // M8 physically grounded desaturated metallic heat-tempering oxidation LUT (bottom -> top)
     const grad = ctx.createLinearGradient(0, 256, 0, 0);
-    grad.addColorStop(0.0, '#727b88');
-    grad.addColorStop(0.28, '#8d96a3');
-    grad.addColorStop(0.52, '#b99658'); // straw-amber
-    grad.addColorStop(0.67, '#8c4b86'); // magenta-violet temper band
-    grad.addColorStop(0.81, '#365da8'); // tempered cobalt blue
-    grad.addColorStop(0.93, '#3c4554'); // gunmetal crown neck
-    grad.addColorStop(1.0, '#5a6370');
+    grad.addColorStop(0.0, '#7c828b'); // brushed chrome-steel base
+    grad.addColorStop(0.32, '#8a8c90');
+    grad.addColorStop(0.50, '#9c8d74'); // subtle pale straw (~230 C)
+    grad.addColorStop(0.64, '#8d725c'); // muted bronze (~260 C)
+    grad.addColorStop(0.76, '#645c6e'); // dusty plum-violet (~280 C)
+    grad.addColorStop(0.87, '#515e73'); // gunmetal slate-blue (~305 C)
+    grad.addColorStop(0.95, '#464d59'); // dark oxidized crown neck
+    grad.addColorStop(1.0, '#5a6069');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 64, 256);
 
-    // Subtle lathe turning striations
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+    // Fine lathe-turn circumferential machining micro-grooves
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
     for (let y = 0; y < 256; y += 3) {
       ctx.fillRect(0, y, 64, 1);
     }
@@ -430,28 +431,28 @@ export function buildProceduralLabScene(): ProceduralLabHandle {
 
   const matBench = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color('#131722'),
-      roughness: 0.34,
+      color: new THREE.Color('#0c0f17'),
+      roughness: 0.28,
       roughnessMap: benchRoughTex,
-      metalness: 0.08,
-      clearcoat: 0.38,
-      clearcoatRoughness: 0.24,
+      metalness: 0.04,
+      clearcoat: 0.42,
+      clearcoatRoughness: 0.2,
     })
   );
 
   const matDarkWall = trackMat(
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#0c1018'),
+      color: new THREE.Color('#06080e'),
       roughness: 0.88,
-      metalness: 0.05,
+      metalness: 0.04,
     })
   );
 
   const matWallBatten = trackMat(
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#141a27'),
+      color: new THREE.Color('#0d121c'),
       roughness: 0.82,
-      metalness: 0.08,
+      metalness: 0.06,
     })
   );
 
@@ -466,24 +467,24 @@ export function buildProceduralLabScene(): ProceduralLabHandle {
   const matBrass = trackMat(
     new THREE.MeshStandardMaterial({
       color: new THREE.Color('#c8a256'),
-      roughness: 0.28,
-      metalness: 0.88,
+      roughness: 0.26,
+      metalness: 0.9,
     })
   );
 
   const matBrassDark = trackMat(
     new THREE.MeshStandardMaterial({
       color: new THREE.Color('#9a7a3a'),
-      roughness: 0.38,
-      metalness: 0.84,
+      roughness: 0.36,
+      metalness: 0.86,
     })
   );
 
   const matChrome = trackMat(
     new THREE.MeshStandardMaterial({
       color: new THREE.Color('#d2dae6'),
-      roughness: 0.16,
-      metalness: 0.94,
+      roughness: 0.14,
+      metalness: 0.96,
     })
   );
 
@@ -492,7 +493,7 @@ export function buildProceduralLabScene(): ProceduralLabHandle {
       color: new THREE.Color('#ffffff'),
       map: barrelBlueTex,
       roughness: 0.24,
-      metalness: 0.86,
+      metalness: 0.9,
     })
   );
 
@@ -514,41 +515,41 @@ export function buildProceduralLabScene(): ProceduralLabHandle {
 
   const matPsuChassis = trackMat(
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#1e2430'),
-      roughness: 0.64,
-      metalness: 0.44,
+      color: new THREE.Color('#1a202b'),
+      roughness: 0.62,
+      metalness: 0.42,
     })
   );
 
   const matWhitePorcelain = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color('#e6e2d8'),
-      roughness: 0.16,
+      roughness: 0.14,
       metalness: 0.02,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.12,
+      clearcoat: 0.88,
+      clearcoatRoughness: 0.1,
     })
   );
 
   const matMaroonPorcelain = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color('#5e1920'),
-      roughness: 0.18,
+      roughness: 0.16,
       metalness: 0.04,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.14,
+      clearcoat: 0.88,
+      clearcoatRoughness: 0.12,
     })
   );
 
   const matGlass = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color('#d9ecff'),
-      roughness: 0.06,
-      metalness: 0.04,
+      roughness: 0.05,
+      metalness: 0.02,
       ior: 1.47,
       reflectivity: 0.95,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
+      clearcoatRoughness: 0.03,
       transparent: true,
       opacity: 0.28,
       depthWrite: false,
@@ -559,15 +560,15 @@ export function buildProceduralLabScene(): ProceduralLabHandle {
   const matAmberGlass = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color('#6a3512'),
-      roughness: 0.14,
+      roughness: 0.12,
       metalness: 0.02,
       transparent: true,
       opacity: 0.72,
-      clearcoat: 0.8,
+      clearcoat: 0.85,
     })
   );
 
-  // 1. Benchtop, Chamfer Lip, Backsplash & Vertical-Paneled Wall
+  // 1. Benchtop, Chamfer Lip, Backsplash & Deep Recessed Vertical-Paneled Wall (M8 parity)
   const benchGroup = new THREE.Group();
   benchGroup.name = 'Bench_Environment';
   root.add(benchGroup);
@@ -587,19 +588,20 @@ export function buildProceduralLabScene(): ProceduralLabHandle {
   backsplash.position.set(0, 0.06, -0.46);
   benchGroup.add(backsplash);
 
-  const backWall = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.8, 1.9)), matDarkWall);
+  const backWall = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.4, 2.2)), matDarkWall);
   backWall.name = 'Wall_Panels';
-  backWall.position.set(0, 0.65, -0.95);
+  backWall.position.set(0, 0.75, -1.62);
   benchGroup.add(backWall);
 
-  const battenGeo = trackGeo(new THREE.BoxGeometry(0.018, 1.85, 0.016));
-  for (let x = -1.68; x <= 1.68; x += 0.24) {
+  const battenGeo = trackGeo(new THREE.BoxGeometry(0.02, 2.15, 0.018));
+  for (let x = -1.92; x <= 1.92; x += 0.24) {
     const batten = new THREE.Mesh(battenGeo, matWallBatten);
-    batten.position.set(x, 0.65, -0.94);
+    batten.position.set(x, 0.75, -1.61);
     benchGroup.add(batten);
   }
 
   // Helper: Tirrill H-4000 cast-iron hex base + brass manifold + needle wheel
+  let carbonNeedleWheel: THREE.Mesh | null = null;
   const buildTirrillBase = (x: number, isBurner: boolean, openCollar: boolean): THREE.Group => {
     const stand = new THREE.Group();
     stand.position.set(x, 0, 0);
@@ -624,15 +626,19 @@ export function buildProceduralLabScene(): ProceduralLabHandle {
     barb.position.set(0, 0.046, -0.024);
     stand.add(barb);
 
-    // Front diamond-knurled needle-valve thumbwheel
-    const knobAxle = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.005, 0.005, 0.022, 12)), matBrassDark);
-    knobAxle.rotation.x = Math.PI / 2;
-    knobAxle.position.set(0, 0.046, 0.018);
+    // Side diamond-knurled needle-valve thumbwheel (+X side matching Tirrill H-4000)
+    const knobAxle = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.005, 0.005, 0.024, 12)), matBrassDark);
+    knobAxle.rotation.z = Math.PI / 2;
+    knobAxle.position.set(0.022, 0.048, 0);
     stand.add(knobAxle);
 
-    const knobWheel = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.013, 0.013, 0.007, 18)), matBrass);
-    knobWheel.rotation.x = Math.PI / 2;
-    knobWheel.position.set(0, 0.046, 0.03);
+    const knobWheel = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.014, 0.014, 0.007, 18)), matBrass);
+    knobWheel.rotation.z = Math.PI / 2;
+    knobWheel.position.set(0.036, 0.048, 0);
+    if (isBurner && !openCollar) {
+      knobWheel.name = 'Carbon_Needle_Knob';
+      carbonNeedleWheel = knobWheel;
+    }
     stand.add(knobWheel);
 
     if (isBurner) {
@@ -929,26 +935,31 @@ export function buildProceduralLabScene(): ProceduralLabHandle {
     togglePivot.add(toggleBat);
     unit.add(togglePivot);
 
-    // Faceted jewel pilot lamp (amethyst left / ruby right)
-    const jewelBaseColor = isLeft ? '#8a6bff' : '#ff3a24';
-    const jewelEmissiveColor = isLeft ? '#d8ccff' : '#ff7b3b';
+    // Faceted diamond-cut jewel pilot lamp (amethyst left / ruby right)
+    const jewelBaseColor = isLeft ? '#5c24e8' : '#d6140c';
+    const jewelEmissiveColor = isLeft ? '#8448ff' : '#ff2e14';
     const jewelMat = trackMat(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         color: new THREE.Color(jewelBaseColor),
         emissive: new THREE.Color(jewelEmissiveColor),
-        emissiveIntensity: 2.2,
-        roughness: 0.14,
-        metalness: 0.1,
+        emissiveIntensity: 1.8,
+        roughness: 0.06,
+        metalness: 0.05,
+        ior: isLeft ? 1.65 : 1.76,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        flatShading: true,
       })
     );
-    const jewelBezel = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.011, 0.012, 0.007, 14)), matChrome);
+    const jewelBezel = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.011, 0.012, 0.007, 16)), matChrome);
     jewelBezel.rotation.x = Math.PI / 2;
     jewelBezel.position.set(0.0, 0.036, 0.081);
     unit.add(jewelBezel);
 
-    const jewelMesh = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.0085, 1)), jewelMat);
+    const jewelMesh = new THREE.Mesh(trackGeo(new THREE.IcosahedronGeometry(0.0086, 1)), jewelMat);
     jewelMesh.name = isLeft ? 'PSU_Argon_Jewel' : 'PSU_Neon_Jewel';
-    jewelMesh.position.set(0.0, 0.036, 0.086);
+    jewelMesh.position.set(0.0, 0.036, 0.085);
+    jewelMesh.scale.set(1.0, 1.0, 0.72);
     unit.add(jewelMesh);
 
     // Glossy scalloped Bakelite control dial
@@ -1219,6 +1230,13 @@ export function buildProceduralLabScene(): ProceduralLabHandle {
       valveHandles.carbon.rotation.y = THREE.MathUtils.lerp(
         valveHandles.carbon.rotation.y,
         stations.carbon.enabled ? 0 : -Math.PI / 2,
+        Math.min(1, dt * 10)
+      );
+    }
+    if (carbonNeedleWheel) {
+      carbonNeedleWheel.rotation.x = THREE.MathUtils.lerp(
+        carbonNeedleWheel.rotation.x,
+        stations.carbon.enabled ? 0.611 : 0,
         Math.min(1, dt * 10)
       );
     }

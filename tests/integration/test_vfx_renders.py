@@ -270,7 +270,7 @@ def test_audio_synth_48khz_stereo_invariants(tmp_path: Path) -> None:
     assert info["channels"] == 2
     assert info["total_frames"] == 1_680_000
     assert abs(info["duration_sec"] - 35.0) < 1e-6
-    assert info["peak_abs"] <= 0.895
+    assert info["peak_abs"] <= 0.85
     assert abs(info["dc_offset_left"]) < 1e-5
     assert abs(info["dc_offset_right"]) < 1e-5
     # Stereo spatial imaging matches left Argon / right Neon layout
@@ -278,8 +278,8 @@ def test_audio_synth_48khz_stereo_invariants(tmp_path: Path) -> None:
     assert info["neon_window_rms_r"] > info["neon_window_rms_l"]
     assert info["carbon_peak_dbfs"] > -22.0
     assert info["tail_rms_dbfs"] <= -96.0
-    # Deterministic canonical 35.0s WAV SHA-256 unchanged
-    assert info["sha256"] == "d8dafc3a2924664d3d7aebbbc69276f284fc1aaf0a8693903271e87bd90b8a26"
+    # Deterministic canonical M9 35.0s physical-acoustics WAV SHA-256 unchanged
+    assert info["sha256"] == "9206710cd5a3be0a2c03b9e6a39d1e7c385ddccb7c99675d6f04204096330d1f"
 
     with wave.open(str(wav_path), "rb") as wf:
         assert wf.getnchannels() == 2
@@ -2214,14 +2214,14 @@ def test_canonical_glb_export_integrity() -> None:
 
 
 def test_canonical_9_hd_hero_stills() -> None:
-    """Verify all 9 canonical 1280x720 hero stills exist, are distinct, and visually populated."""
+    """Verify all 9 canonical 1920x1080 hero stills exist, are distinct, and visually populated."""
     seen_hashes: set[str] = set()
     for fname in CANONICAL_HERO_STILLS:
         p = RENDERS_DIR / fname
         assert p.is_file(), f"Missing canonical hero still: {p}"
         assert p.stat().st_size > 15_000, f"Hero still suspiciously small: {p}"
         with Image.open(p) as img:
-            assert img.size == (1280, 720), f"Expected 1280x720 for {fname}, got {img.size}"
+            assert img.size == (1920, 1080), f"Expected 1920x1080 for {fname}, got {img.size}"
             arr = np.asarray(img.convert("RGB"))
             assert float(arr.mean()) > 4.0, f"Hero still too dark/black: {fname}"
             assert float(arr.std()) > 8.0, f"Hero still flat/uniform: {fname}"

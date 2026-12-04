@@ -709,13 +709,25 @@ async def run_pipeline(args: argparse.Namespace) -> dict[str, Any]:
                             await _render_film_into(frames_dir, frames_dir.name)
                             _log("Cleaned up isolated temporary frames directory.")
 
-                # Export canonical full_lit glTF 2.0 .glb via MCP
+                # Export canonical animated glTF 2.0 .glb via MCP (at f640 full-lit steady state with animations preserved)
                 if do_scene and not args.film_only and not args.skip_glb:
-                    _log("Switching scene to full_lit steady state for Three.js .glb export...")
+                    _log("Setting frame 640 steady state (4 stations lit + animations intact) for Three.js .glb export...")
                     await _call_mcp(
                         client,
-                        "build_elements_lab",
-                        {"preset": "full_lit", "reset_scene": False},
+                        "execute_blender_code",
+                        {
+                            "code": (
+                                "import bpy\n"
+                                "bpy.context.scene.frame_set(640)\n"
+                                "bpy.context.view_layer.update()\n"
+                                "result = {'frame': int(bpy.context.scene.frame_current)}\n"
+                            )
+                        },
+                    )
+                    await _call_mcp(
+                        client,
+                        "set_camera_view",
+                        {"preset": "hero_wide"},
                     )
                     _log("Exporting artifacts/neon_elements_lab.glb via MCP...")
                     glb_res = await _call_mcp(
@@ -755,6 +767,12 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     mode.add_argument("--mux-only", action="store_true", help="Render S20 end card + 48 kHz stereo WAV and mux existing 3D frames via ffmpeg.")
 
     parser.add_argument("--profile", choices=sorted(PROFILES.keys()), default="balanced")
+    parser.add_argument(
+        "--device",
+        choices=("auto", "OPTIX", "CUDA", "CPU"),
+        default="auto",
+        help="Cycles compute backend preference (auto selects OPTIX/CUDA if available, else CPU).",
+    )
     parser.add_argument("--output-dir", default=str(REPO_ROOT / "artifacts"))
     parser.add_argument("--blender-bin", default=None)
     parser.add_argument("--shots", default=None, help="Comma-separated hero shot IDs (e.g. S02,S04,S08).")

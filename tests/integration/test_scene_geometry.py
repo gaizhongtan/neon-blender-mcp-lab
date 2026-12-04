@@ -605,7 +605,7 @@ def test_metric_coordinates_and_station_pitch(built_m2_scene: dict[str, Any]) ->
     assert bb_bs["max"][2] == pytest.approx(0.12, abs=1e-3)
 
     bb_wall = objs["Wall_Panels"]["bbox"]
-    assert bb_wall["min"][1] == pytest.approx(0.95, abs=1e-3)
+    assert bb_wall["min"][1] == pytest.approx(BENCH_SPEC.wall_y_front, abs=1e-3)
 
     # 4 stations evenly spaced at 0.36 m pitch on Y=0
     base_xs = [

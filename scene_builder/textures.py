@@ -13,8 +13,10 @@ Design guarantees:
 
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import math
+import os
 import struct
 import zlib
 from typing import Any
@@ -1127,6 +1129,323 @@ def render_text_to_alpha(
 
 
 # ---------------------------------------------------------------------------
+# Deterministic Dual-Python FreeType 2 TrueType Rasterizer (ctypes, ZERO PIL)
+# ---------------------------------------------------------------------------
+
+_FT_LIB_CANDIDATES: tuple[str, ...] = (
+    "/lib/x86_64-linux-gnu/libfreetype.so.6",
+    "/usr/lib/x86_64-linux-gnu/libfreetype.so.6",
+    "libfreetype.so.6",
+)
+
+_FONT_INDUSTRIAL_BOLD: tuple[str, ...] = (
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
+)
+
+_FONT_INDUSTRIAL_NARROW_BOLD: tuple[str, ...] = (
+    "/usr/share/fonts/truetype/liberation/LiberationSansNarrow-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+)
+
+_FONT_INDUSTRIAL_REGULAR: tuple[str, ...] = (
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+)
+
+_FONT_MARKER_HANDWRITTEN: tuple[str, ...] = (
+    "/usr/share/fonts/truetype/yusei-magic/YuseiMagic-Regular.ttf",
+    "/usr/share/fonts/truetype/fifthhorseman/dkgBd.ttf",
+    "/usr/share/fonts/truetype/humor-sans/Humor-Sans.ttf",
+)
+
+
+class _FT_Vector(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+
+class _FT_Bitmap(ctypes.Structure):
+    _fields_ = [
+        ("rows", ctypes.c_uint),
+        ("width", ctypes.c_uint),
+        ("pitch", ctypes.c_int),
+        ("buffer", ctypes.POINTER(ctypes.c_ubyte)),
+        ("num_grays", ctypes.c_ushort),
+        ("pixel_mode", ctypes.c_ubyte),
+        ("palette_mode", ctypes.c_ubyte),
+        ("palette", ctypes.c_void_p),
+    ]
+
+
+class _FreeTypeEngine:
+    """LP64 Linux ctypes wrapper around system ``libfreetype.so.6``.
+
+    Guaranteed bit-exact across host Python 3.12 and Blender 5.2 bundled Python 3.13
+    because both execute the exact same native shared library and TrueType files.
+    """
+
+    _FACE_GLYPH_OFFSET = 152
+    _FACE_SIZE_OFFSET = 160
+    _SLOT_ADVANCE_OFFSET = 128
+    _SLOT_BITMAP_OFFSET = 152
+    _SLOT_BITMAP_LEFT_OFFSET = 192
+    _SLOT_BITMAP_TOP_OFFSET = 196
+    _SIZE_ASCENDER_OFFSET = 48
+    _FT_LOAD_RENDER = 4
+    _FT_KERNING_DEFAULT = 0
+
+    def __init__(self) -> None:
+        self.available = False
+        self._lib: Any = None
+        self._ft_library = ctypes.c_void_p()
+        self._faces: dict[str, ctypes.c_void_p] = {}
+        if ctypes.sizeof(ctypes.c_void_p) != 8 or ctypes.sizeof(ctypes.c_long) != 8:
+            return
+        for path in _FT_LIB_CANDIDATES:
+            try:
+                lib = ctypes.CDLL(path)
+                lib.FT_Init_FreeType.argtypes = [ctypes.POINTER(ctypes.c_void_p)]
+                lib.FT_Init_FreeType.restype = ctypes.c_int
+                lib.FT_New_Face.argtypes = [
+                    ctypes.c_void_p,
+                    ctypes.c_char_p,
+                    ctypes.c_long,
+                    ctypes.POINTER(ctypes.c_void_p),
+                ]
+                lib.FT_New_Face.restype = ctypes.c_int
+                lib.FT_Set_Pixel_Sizes.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_uint]
+                lib.FT_Set_Pixel_Sizes.restype = ctypes.c_int
+                lib.FT_Get_Char_Index.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+                lib.FT_Get_Char_Index.restype = ctypes.c_uint
+                lib.FT_Get_Kerning.argtypes = [
+                    ctypes.c_void_p,
+                    ctypes.c_uint,
+                    ctypes.c_uint,
+                    ctypes.c_uint,
+                    ctypes.POINTER(_FT_Vector),
+                ]
+                lib.FT_Get_Kerning.restype = ctypes.c_int
+                lib.FT_Load_Glyph.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int32]
+                lib.FT_Load_Glyph.restype = ctypes.c_int
+                if lib.FT_Init_FreeType(ctypes.byref(self._ft_library)) == 0:
+                    self._lib = lib
+                    self.available = True
+                    return
+            except OSError:
+                continue
+
+    def _get_face(self, font_path: str) -> ctypes.c_void_p | None:
+        if not self.available or not os.path.isfile(font_path):
+            return None
+        cached = self._faces.get(font_path)
+        if cached is not None:
+            return cached
+        face = ctypes.c_void_p()
+        rc = self._lib.FT_New_Face(self._ft_library, font_path.encode("utf-8"), 0, ctypes.byref(face))
+        if rc != 0 or not face.value:
+            return None
+        self._faces[font_path] = face
+        return face
+
+    def render_glyphs(
+        self,
+        font_path: str,
+        text: str,
+        pixel_size: int,
+        *,
+        tracking_px: float = 0.0,
+        expand_subscripts: bool = True,
+    ) -> tuple[list[dict[str, Any]], float, float] | None:
+        """Render each glyph to a float64 coverage array and return ``(glyphs, total_w, ascender)``."""
+        face = self._get_face(font_path)
+        if face is None:
+            return None
+        px = max(6, int(round(pixel_size)))
+        if self._lib.FT_Set_Pixel_Sizes(face, 0, px) != 0:
+            return None
+
+        face_addr = int(face.value)
+        size_ptr = ctypes.c_void_p.from_address(face_addr + self._FACE_SIZE_OFFSET).value
+        ascender = (
+            ctypes.c_long.from_address(int(size_ptr) + self._SIZE_ASCENDER_OFFSET).value / 64.0
+            if size_ptr
+            else px * 0.80
+        )
+
+        glyphs: list[dict[str, Any]] = []
+        pen_x = 0.0
+        prev_idx = 0
+        sub_map = {"\u2084": "4", "\u2082": "2", "\u2083": "3"}
+
+        for ch in text:
+            is_sub = expand_subscripts and ch in sub_map
+            draw_ch = sub_map[ch] if is_sub else ch
+            cur_px = max(6, int(round(px * 0.62))) if is_sub else px
+            if self._lib.FT_Set_Pixel_Sizes(face, 0, cur_px) != 0:
+                return None
+
+            gidx = self._lib.FT_Get_Char_Index(face, ord(draw_ch))
+            if prev_idx and gidx and not is_sub:
+                kern = _FT_Vector()
+                if self._lib.FT_Get_Kerning(face, prev_idx, gidx, self._FT_KERNING_DEFAULT, ctypes.byref(kern)) == 0:
+                    pen_x += kern.x / 64.0
+
+            if self._lib.FT_Load_Glyph(face, gidx, self._FT_LOAD_RENDER) != 0:
+                prev_idx = 0
+                continue
+
+            slot_addr = int(ctypes.c_void_p.from_address(face_addr + self._FACE_GLYPH_OFFSET).value)
+            adv = _FT_Vector.from_address(slot_addr + self._SLOT_ADVANCE_OFFSET)
+            bmp = _FT_Bitmap.from_address(slot_addr + self._SLOT_BITMAP_OFFSET)
+            bleft = int(ctypes.c_int.from_address(slot_addr + self._SLOT_BITMAP_LEFT_OFFSET).value)
+            btop = int(ctypes.c_int.from_address(slot_addr + self._SLOT_BITMAP_TOP_OFFSET).value)
+
+            rows = int(bmp.rows)
+            cols = int(bmp.width)
+            pitch = int(bmp.pitch)
+            cov = None
+            if rows > 0 and cols > 0 and bmp.buffer:
+                stride = abs(pitch)
+                raw = ctypes.string_at(bmp.buffer, rows * stride)
+                arr = np.frombuffer(raw, dtype=np.uint8).reshape(rows, stride)[:, :cols]
+                if pitch < 0:
+                    arr = arr[::-1, :]
+                cov = arr.astype(np.float64) * (1.0 / 255.0)
+
+            y_shift = (0.28 * px) if is_sub else 0.0
+            glyphs.append(
+                {
+                    "char": ch,
+                    "x": pen_x + bleft,
+                    "y_from_baseline": -btop + y_shift,
+                    "bitmap": cov,
+                    "is_sub": is_sub,
+                }
+            )
+            pen_x += (adv.x / 64.0) + tracking_px
+            prev_idx = 0 if is_sub else gidx
+
+        if glyphs and tracking_px:
+            pen_x -= tracking_px
+        return glyphs, pen_x, ascender
+
+
+_FT_ENGINE: _FreeTypeEngine | None = None
+
+
+def _get_ft_engine() -> _FreeTypeEngine:
+    global _FT_ENGINE
+    if _FT_ENGINE is None:
+        _FT_ENGINE = _FreeTypeEngine()
+    return _FT_ENGINE
+
+
+def _resolve_font_path(candidates: tuple[str, ...]) -> str | None:
+    for p in candidates:
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def _render_truetype_text_to_alpha(
+    alpha_buf: np.ndarray,
+    text: str,
+    *,
+    font_candidates: tuple[str, ...],
+    x: float,
+    y_top: float,
+    pixel_size: float,
+    align: str = "center",
+    tracking_px: float = 0.0,
+    max_width: float | None = None,
+    bold_dilate: int = 0,
+    handwritten_seed: int | None = None,
+    fallback_stroke_radius: float = 2.0,
+    fallback_tracking: float = 0.10,
+    fallback_handwritten: bool = False,
+) -> bool:
+    """Rasterize TrueType text into ``alpha_buf`` via ctypes FreeType 2 (fallback to SDF)."""
+    eng = _get_ft_engine()
+    font_path = _resolve_font_path(font_candidates)
+    if eng.available and font_path is not None:
+        px = max(8, int(round(pixel_size)))
+        res = eng.render_glyphs(font_path, text, px, tracking_px=tracking_px)
+        if res is not None:
+            glyphs, total_w, ascender = res
+            if max_width is not None and total_w > max_width and total_w > 1.0:
+                scale = max_width / total_w
+                px = max(8, int(math.floor(px * scale)))
+                res = eng.render_glyphs(font_path, text, px, tracking_px=tracking_px * scale)
+                if res is not None:
+                    glyphs, total_w, ascender = res
+
+            if align == "center":
+                origin_x = x - 0.5 * total_w
+            elif align == "right":
+                origin_x = x - total_w
+            else:
+                origin_x = x
+
+            # Align optical cap-height top cleanly to y_top
+            baseline_y = y_top + ascender * 0.88
+            h, w = alpha_buf.shape
+
+            for idx, g in enumerate(glyphs):
+                cov = g["bitmap"]
+                if cov is None:
+                    continue
+                if bold_dilate > 0:
+                    # Subtle horizontal/vertical stem thickening for heavy silkscreen ink
+                    d = cov.copy()
+                    if cov.shape[1] > 1:
+                        d[:, 1:] = np.maximum(d[:, 1:], cov[:, :-1] * 0.72)
+                    if bold_dilate >= 2 and cov.shape[0] > 1:
+                        d[1:, :] = np.maximum(d[1:, :], cov[:-1, :] * 0.45)
+                    cov = d
+
+                jx = 0.0
+                jy = 0.0
+                if handwritten_seed is not None:
+                    jx = _seeded_float(handwritten_seed, 41 + idx * 13) * 1.4
+                    jy = _seeded_float(handwritten_seed, 97 + idx * 17) * 2.4
+
+                gx0 = int(round(origin_x + g["x"] + jx))
+                gy0 = int(round(baseline_y + g["y_from_baseline"] + jy))
+                gh, gw = cov.shape
+
+                sx0 = max(0, -gx0)
+                sy0 = max(0, -gy0)
+                dx0 = max(0, gx0)
+                dy0 = max(0, gy0)
+                dx1 = min(w, gx0 + gw)
+                dy1 = min(h, gy0 + gh)
+                if dx1 <= dx0 or dy1 <= dy0:
+                    continue
+                sub_src = cov[sy0 : sy0 + (dy1 - dy0), sx0 : sx0 + (dx1 - dx0)]
+                sub_dst = alpha_buf[dy0:dy1, dx0:dx1]
+                np.maximum(sub_dst, sub_src, out=sub_dst)
+            return True
+
+    # Fallback: deterministic pure-NumPy analytic capsule SDF
+    render_text_to_alpha(
+        alpha_buf,
+        text,
+        x=x,
+        y_top=y_top,
+        font_size=pixel_size * 0.88,
+        stroke_radius=fallback_stroke_radius,
+        align=align,
+        tracking=fallback_tracking,
+        handwritten=fallback_handwritten,
+        seed=handwritten_seed or 0,
+    )
+    return False
+
+
+# ---------------------------------------------------------------------------
 # 1. Dual Mirrored MODEL G-5000 Anodized Aluminum Front Plaques (1024 x 742)
 # ---------------------------------------------------------------------------
 
@@ -1139,7 +1458,6 @@ def _draw_warning_triangle_with_bolt(
 ) -> None:
     """Draw equilateral warning triangle with crisp yellow-white lightning bolt."""
     h, w, _ = canvas.shape
-    # Equilateral triangle pointing UP
     top = (cx, cy - radius)
     bl = (cx - radius * 0.92, cy + radius * 0.68)
     br = (cx + radius * 0.92, cy + radius * 0.68)
@@ -1161,7 +1479,6 @@ def _draw_warning_triangle_with_bolt(
     )
     _composite_color(canvas, tri_stroke, (246.0, 244.0, 238.0), opacity=1.0)
 
-    # Crisp jagged high-voltage lightning bolt polygon inside triangle
     s = radius
     bolt = [
         (cx + 0.04 * s, cy - 0.54 * s),
@@ -1174,7 +1491,6 @@ def _draw_warning_triangle_with_bolt(
     bolt_alpha = np.zeros((h, w), dtype=np.float64)
     fill_polygon_aa(bolt_alpha, bolt, aa=1.0)
     _composite_color(canvas, bolt_alpha, (255.0, 244.0, 186.0), opacity=1.0)
-
 
 
 def generate_plaque_texture(channel: str) -> np.ndarray:
@@ -1190,10 +1506,11 @@ def generate_plaque_texture(channel: str) -> np.ndarray:
     canvas = np.zeros((h, w, 4), dtype=np.float64)
     canvas[:, :, 3] = 255.0
 
-    # 1. Brushed silver-aluminum base frame (outer border + fine horizontal brush grain)
-    brush = _fbm_tileable(h, w, ((8, 96, 0.55), (16, 192, 0.30), (4, 32, 0.15)), seed)
+    # 1. Brushed silver-aluminum base frame (anisotropic horizontal lathe/brush streaks + subtle patina)
+    brush = _fbm_tileable(h, w, ((6, 128, 0.52), (16, 256, 0.33), (4, 32, 0.15)), seed)
+    wear = _fbm_tileable(h, w, ((8, 8, 0.55), (24, 24, 0.45)), seed + 71)
     yy = np.linspace(0.0, 1.0, h, dtype=np.float64)[:, None]
-    bevel_grad = 186.0 - 22.0 * yy + (brush - 0.5) * 28.0
+    bevel_grad = 188.0 - 20.0 * yy + (brush - 0.5) * 32.0 - (wear - 0.5) * 10.0
     canvas[:, :, 0] = np.clip(bevel_grad + 2.0, 0.0, 255.0)
     canvas[:, :, 1] = np.clip(bevel_grad + 3.0, 0.0, 255.0)
     canvas[:, :, 2] = np.clip(bevel_grad + 6.0, 0.0, 255.0)
@@ -1201,58 +1518,73 @@ def generate_plaque_texture(channel: str) -> np.ndarray:
     # Outer dark chamfer rim
     outer_rim = np.zeros((h, w), dtype=np.float64)
     stroke_rounded_rect_sdf(outer_rim, 3.0, 3.0, w - 3.0, h - 3.0, 10.0, 4.0)
-    _composite_color(canvas, outer_rim, (72.0, 76.0, 82.0), opacity=0.85)
+    _composite_color(canvas, outer_rim, (64.0, 68.0, 74.0), opacity=0.88)
 
-    # 2. Inner dark anodized charcoal face (#14161A with very subtle brushed sheen)
+    # 2. Inner dark anodized charcoal face (#121418 with fine brushed grain & subtle scuff patina)
     inner_mask = np.zeros((h, w), dtype=np.float64)
     fill_rounded_rect_sdf(inner_mask, 24.0, 24.0, w - 24.0, h - 24.0, 8.0)
-    dark_base = 20.0 + (brush - 0.5) * 8.0
+    dark_base = 18.0 + (brush - 0.5) * 7.5 + (wear - 0.5) * 4.5
     inv = 1.0 - inner_mask
     canvas[:, :, 0] = canvas[:, :, 0] * inv + dark_base * inner_mask
-    canvas[:, :, 1] = canvas[:, :, 1] * inv + (dark_base + 2.0) * inner_mask
-    canvas[:, :, 2] = canvas[:, :, 2] * inv + (dark_base + 6.0) * inner_mask
+    canvas[:, :, 1] = canvas[:, :, 1] * inv + (dark_base + 1.8) * inner_mask
+    canvas[:, :, 2] = canvas[:, :, 2] * inv + (dark_base + 4.8) * inner_mask
 
     # Crisp thin silver inner hairline border
     inner_border = np.zeros((h, w), dtype=np.float64)
-    stroke_rounded_rect_sdf(inner_border, 31.0, 31.0, w - 31.0, h - 31.0, 5.0, 2.2)
-    _composite_color(canvas, inner_border, (192.0, 198.0, 206.0), opacity=0.90)
+    stroke_rounded_rect_sdf(inner_border, 31.0, 31.0, w - 31.0, h - 31.0, 5.0, 2.4)
+    _composite_color(canvas, inner_border, (196.0, 202.0, 210.0), opacity=0.92)
 
-    # 3. Crimson-red DANGER header band (#B81818) + white inner frame + warning triangles
+    # 3. Crimson-red DANGER header band (#B41616) + white inner frame + warning triangles
     red_band = np.zeros((h, w), dtype=np.float64)
     fill_rounded_rect_sdf(red_band, 44.0, 46.0, w - 44.0, 174.0, 4.0)
-    _composite_color(canvas, red_band, (186.0, 24.0, 24.0), opacity=1.0)
+    red_shade = (brush - 0.5) * 10.0
+    red_r = np.clip(182.0 + red_shade, 0.0, 255.0)
+    red_g = np.clip(22.0 + red_shade * 0.25, 0.0, 255.0)
+    red_b = np.clip(22.0 + red_shade * 0.25, 0.0, 255.0)
+    inv_r = 1.0 - red_band
+    canvas[:, :, 0] = canvas[:, :, 0] * inv_r + red_r * red_band
+    canvas[:, :, 1] = canvas[:, :, 1] * inv_r + red_g * red_band
+    canvas[:, :, 2] = canvas[:, :, 2] * inv_r + red_b * red_band
 
     red_frame = np.zeros((h, w), dtype=np.float64)
-    stroke_rounded_rect_sdf(red_frame, 52.0, 54.0, w - 52.0, 166.0, 3.0, 2.5)
+    stroke_rounded_rect_sdf(red_frame, 52.0, 54.0, w - 52.0, 166.0, 3.0, 2.6)
     _composite_color(canvas, red_frame, (242.0, 240.0, 236.0), opacity=0.95)
 
     # Left & right equilateral warning triangles with lightning bolts
     _draw_warning_triangle_with_bolt(canvas, 140.0, 113.0, 40.0)
     _draw_warning_triangle_with_bolt(canvas, w - 140.0, 113.0, 40.0)
 
-    # Bold centered DANGER text in white
+    # Bold TrueType industrial silkscreen typography (LiberationSans-Bold / Narrow-Bold)
     white_txt = np.zeros((h, w), dtype=np.float64)
-    render_text_to_alpha(
+    _render_truetype_text_to_alpha(
         white_txt,
         pt.header,
+        font_candidates=_FONT_INDUSTRIAL_BOLD,
         x=w * 0.5,
         y_top=74.0,
-        font_size=72.0,
-        stroke_radius=4.8,
+        pixel_size=90.0,
         align="center",
-        tracking=0.22,
+        tracking_px=11.0,
+        max_width=520.0,
+        bold_dilate=1,
+        fallback_stroke_radius=4.8,
+        fallback_tracking=0.22,
     )
 
     # 4. Line 1: 5,000 V AC · HIGH VOLTAGE (large bold white)
-    render_text_to_alpha(
+    _render_truetype_text_to_alpha(
         white_txt,
         pt.line1,
+        font_candidates=_FONT_INDUSTRIAL_BOLD,
         x=w * 0.5,
         y_top=214.0,
-        font_size=46.0,
-        stroke_radius=3.1,
+        pixel_size=56.0,
         align="center",
-        tracking=0.10,
+        tracking_px=2.2,
+        max_width=860.0,
+        bold_dilate=1,
+        fallback_stroke_radius=3.1,
+        fallback_tracking=0.10,
     )
 
     # Divider Rule 1
@@ -1260,90 +1592,170 @@ def generate_plaque_texture(channel: str) -> np.ndarray:
     fill_rounded_rect_sdf(div_buf, 66.0, 286.0, w - 66.0, 289.0, 0.5)
 
     # 5. Line 2: CH. 1 — ARGON (Ar) TUBE / CH. 4 — NEON (Ne) TUBE
-    render_text_to_alpha(
+    _render_truetype_text_to_alpha(
         white_txt,
         pt.line2,
+        font_candidates=_FONT_INDUSTRIAL_BOLD,
         x=w * 0.5,
-        y_top=322.0,
-        font_size=42.0,
-        stroke_radius=2.7,
+        y_top=320.0,
+        pixel_size=52.0,
         align="center",
-        tracking=0.09,
+        tracking_px=1.6,
+        max_width=860.0,
+        bold_dilate=1,
+        fallback_stroke_radius=2.7,
+        fallback_tracking=0.09,
     )
 
     # 6. Line 3: NOBLE GAS DISCHARGE · 4.2/5.5 Torr · 18 mA RMS
     silver_txt = np.zeros((h, w), dtype=np.float64)
-    render_text_to_alpha(
+    _render_truetype_text_to_alpha(
         silver_txt,
         pt.line3,
+        font_candidates=_FONT_INDUSTRIAL_NARROW_BOLD,
         x=w * 0.5,
-        y_top=396.0,
-        font_size=26.0,
-        stroke_radius=1.75,
+        y_top=394.0,
+        pixel_size=34.0,
         align="center",
-        tracking=0.09,
+        tracking_px=1.4,
+        max_width=870.0,
+        fallback_stroke_radius=1.75,
+        fallback_tracking=0.09,
     )
 
     # Divider Rule 2
     fill_rounded_rect_sdf(div_buf, 66.0, 456.0, w - 66.0, 459.0, 0.5)
 
     # 7. Line 4: CENTRAL SCIENTIFIC CO. · CHICAGO, USA · LUMINOUS SPECTRUM SUPPLY
-    render_text_to_alpha(
+    _render_truetype_text_to_alpha(
         silver_txt,
         pt.line4,
+        font_candidates=_FONT_INDUSTRIAL_NARROW_BOLD,
         x=w * 0.5,
-        y_top=492.0,
-        font_size=20.0,
-        stroke_radius=1.45,
+        y_top=490.0,
+        pixel_size=27.0,
         align="center",
-        tracking=0.08,
+        tracking_px=1.0,
+        max_width=880.0,
+        fallback_stroke_radius=1.45,
+        fallback_tracking=0.08,
     )
 
     # Subtle rule above footer
     fill_rounded_rect_sdf(div_buf, 66.0, 560.0, w - 66.0, 562.0, 0.5)
 
     # 8. Footer Row: MODEL G-5000 · 60 Hz | DISCONNECT BEFORE SERVICING | S/N 54-0017/24
-    render_text_to_alpha(
+    _render_truetype_text_to_alpha(
         silver_txt,
         pt.footer_left,
+        font_candidates=_FONT_INDUSTRIAL_NARROW_BOLD,
         x=68.0,
-        y_top=605.0,
-        font_size=17.5,
-        stroke_radius=1.35,
+        y_top=602.0,
+        pixel_size=24.0,
         align="left",
-        tracking=0.07,
+        tracking_px=0.6,
+        max_width=270.0,
+        fallback_stroke_radius=1.35,
+        fallback_tracking=0.07,
     )
-    render_text_to_alpha(
+    _render_truetype_text_to_alpha(
         silver_txt,
         pt.footer_center,
-        x=w * 0.545,
-        y_top=606.0,
-        font_size=16.5,
-        stroke_radius=1.28,
+        font_candidates=_FONT_INDUSTRIAL_NARROW_BOLD,
+        x=w * 0.540,
+        y_top=603.0,
+        pixel_size=22.5,
         align="center",
-        tracking=0.065,
+        tracking_px=0.6,
+        max_width=340.0,
+        fallback_stroke_radius=1.28,
+        fallback_tracking=0.065,
     )
-    render_text_to_alpha(
+    _render_truetype_text_to_alpha(
         silver_txt,
         pt.footer_right,
+        font_candidates=_FONT_INDUSTRIAL_NARROW_BOLD,
         x=w - 68.0,
-        y_top=605.0,
-        font_size=17.5,
-        stroke_radius=1.35,
+        y_top=602.0,
+        pixel_size=24.0,
         align="right",
-        tracking=0.07,
+        tracking_px=0.6,
+        max_width=210.0,
+        fallback_stroke_radius=1.35,
+        fallback_tracking=0.07,
     )
 
-    # Decorative engraved instrument corner ticks
+    # Decorative engraved instrument bottom hairline
     fill_rounded_rect_sdf(div_buf, 68.0, 666.0, w - 68.0, 668.0, 0.5)
 
-    _composite_color(canvas, div_buf, (164.0, 172.0, 182.0), opacity=0.85)
-    _composite_color(canvas, silver_txt, (218.0, 222.0, 228.0), opacity=0.96)
-    _composite_color(canvas, white_txt, (246.0, 246.0, 244.0), opacity=1.0)
+    # Subtle contact AO ring around each of the 4 3D corner brass rivets (14 px inset)
+    xs_grid = np.arange(w, dtype=np.float64)[None, :] + 0.5
+    ys_grid = np.arange(h, dtype=np.float64)[:, None] + 0.5
+    rivet_ao = np.zeros((h, w), dtype=np.float64)
+    for rx in (14.0, w - 14.0):
+        for ry in (14.0, h - 14.0):
+            rr = np.hypot(xs_grid - rx, ys_grid - ry)
+            rivet_ao = np.maximum(rivet_ao, np.exp(-((rr / 14.0) ** 2)) * 0.38)
+    canvas[:, :, :3] *= (1.0 - rivet_ao)[:, :, None]
 
-    # Note: The 4 corner rivets are modeled as genuine 3D domed brass geometry in
-    # power_supply._build_psu_plaque centered squarely on the outer brushed aluminum bezel.
+    # Subtle micro-wear silkscreen grain modulation on text so ink looks physically printed
+    ink_grain = 0.94 + 0.06 * wear
+    _composite_color(canvas, div_buf, (172.0, 180.0, 190.0), opacity=0.86)
+    _composite_color(canvas, silver_txt * ink_grain, (220.0, 224.0, 230.0), opacity=0.96)
+    _composite_color(canvas, white_txt * ink_grain, (244.0, 244.0, 240.0), opacity=1.0)
+
     return np.clip(np.rint(canvas), 0, 255).astype(np.uint8)
+
+
+def generate_plaque_orm_texture() -> np.ndarray:
+    """Generate ``1024x742`` Non-Color ORM map (R=AO, G=Roughness, B=Metallic) for G-5000 plaques."""
+    spec = TEXTURE_SPECS["plaque_orm"]
+    w, h = spec.width, spec.height
+    brush = _fbm_tileable(h, w, ((6, 128, 0.55), (16, 256, 0.45)), 5091)
+    smudge = _fbm_tileable(h, w, ((5, 5, 0.55), (14, 14, 0.30), (36, 36, 0.15)), 5097)
+
+    inner_mask = np.zeros((h, w), dtype=np.float64)
+    fill_rounded_rect_sdf(inner_mask, 24.0, 24.0, w - 24.0, h - 24.0, 8.0)
+
+    red_band = np.zeros((h, w), dtype=np.float64)
+    fill_rounded_rect_sdf(red_band, 44.0, 46.0, w - 44.0, 174.0, 4.0)
+
+    hairline = np.zeros((h, w), dtype=np.float64)
+    stroke_rounded_rect_sdf(hairline, 31.0, 31.0, w - 31.0, h - 31.0, 5.0, 2.4)
+    fill_rounded_rect_sdf(hairline, 66.0, 286.0, w - 66.0, 289.0, 0.5)
+    fill_rounded_rect_sdf(hairline, 66.0, 456.0, w - 66.0, 459.0, 0.5)
+    fill_rounded_rect_sdf(hairline, 66.0, 560.0, w - 66.0, 562.0, 0.5)
+    fill_rounded_rect_sdf(hairline, 68.0, 666.0, w - 68.0, 668.0, 0.5)
+
+    # AO channel: subtle darkening around 4 corner rivets and inner bezel step
+    xs_grid = np.arange(w, dtype=np.float64)[None, :] + 0.5
+    ys_grid = np.arange(h, dtype=np.float64)[:, None] + 0.5
+    ao = np.ones((h, w), dtype=np.float64)
+    for rx in (14.0, w - 14.0):
+        for ry in (14.0, h - 14.0):
+            rr = np.hypot(xs_grid - rx, ys_grid - ry)
+            ao -= np.exp(-((rr / 16.0) ** 2)) * 0.25
+    ao = np.clip(ao - 0.04 * (1.0 - brush), 0.55, 1.0)
+
+    # Roughness: 0.22 brushed silver bezel, 0.36 +/- 0.07 anodized dark enamel, 0.28 crimson paint
+    rough = (
+        (1.0 - inner_mask) * (0.21 + 0.07 * brush)
+        + inner_mask * (0.37 + 0.11 * (smudge - 0.5) + 0.04 * (brush - 0.5))
+    )
+    rough = rough * (1.0 - red_band) + (0.28 + 0.06 * (smudge - 0.5)) * red_band
+    rough = rough * (1.0 - hairline) + 0.22 * hairline
+
+    # Metallic: 0.90 brushed aluminum border & hairline rules, 0.18 black anodized enamel, 0.06 red paint
+    metal = (1.0 - inner_mask) * 0.90 + inner_mask * 0.18
+    metal = metal * (1.0 - red_band) + 0.06 * red_band
+    metal = np.maximum(metal, hairline * 0.85)
+
+    rgba = np.empty((h, w, 4), dtype=np.uint8)
+    rgba[:, :, 0] = np.clip(np.rint(ao * 255.0), 0, 255).astype(np.uint8)
+    rgba[:, :, 1] = np.clip(np.rint(np.clip(rough, 0.12, 0.65) * 255.0), 0, 255).astype(np.uint8)
+    rgba[:, :, 2] = np.clip(np.rint(np.clip(metal, 0.0, 1.0) * 255.0), 0, 255).astype(np.uint8)
+    rgba[:, :, 3] = 255
+    return rgba
 
 
 # ---------------------------------------------------------------------------
@@ -1357,67 +1769,90 @@ def _crepe_heightfield(h: int, w: int, seed: int) -> np.ndarray:
     ys = np.arange(h, dtype=np.float64)[:, None]
     warp = _fbm_tileable(h, w, ((6, 4, 0.65), (14, 10, 0.35)), seed + 11)
     # Fine vertical/slightly diagonal crepe pleats characteristic of masking tape
-    phase = xs * 0.42 + ys * 0.055 + (warp - 0.5) * 10.5
+    phase = xs * 0.46 + ys * 0.062 + (warp - 0.5) * 11.5
     ridges = 0.5 + 0.5 * np.sin(phase)
     micro = _fbm_tileable(h, w, ((32, 16, 0.5), (64, 32, 0.35), (128, 64, 0.15)), seed + 29)
     crinkle = _fbm_tileable(h, w, ((8, 4, 0.6), (16, 8, 0.4)), seed + 53)
-    return np.clip(0.45 * ridges + 0.30 * micro + 0.25 * crinkle, 0.0, 1.0)
+    return np.clip(0.48 * ridges + 0.28 * micro + 0.24 * crinkle, 0.0, 1.0)
 
 
 def generate_tape_texture(text: str, seed: int) -> np.ndarray:
     """Generate a ``512x192`` beige crinkled crepe masking tape texture with marker text."""
     w, h = 512, 192
     height = _crepe_heightfield(h, w, seed)
+    fiber = _fbm_tileable(h, w, ((16, 16, 0.55), (48, 48, 0.45)), seed + 83)
 
     canvas = np.zeros((h, w, 4), dtype=np.float64)
     canvas[:, :, 3] = 255.0
 
-    # Warm off-white / beige crepe masking tape base (#E4D8BC) modulated by crepe ridges
-    shade = (height - 0.5) * 26.0
-    # Subtle edge darkening simulating torn fibers and slight translucency
+    # Authentic warm aged cream-beige crepe masking tape (#D8C9AA) that stays rich under Cycles AgX
+    # while keeping margin means comfortably above R>195, G>180, B>155, R>B+15
+    shade = (height - 0.5) * 28.0 + (fiber - 0.5) * 10.0
     u = np.linspace(0.0, 1.0, w, dtype=np.float64)[None, :]
     v = np.linspace(0.0, 1.0, h, dtype=np.float64)[:, None]
-    edge_dist = np.minimum(np.minimum(u, 1.0 - u) * 5.0, np.minimum(v, 1.0 - v) * 3.5)
+    edge_dist = np.minimum(np.minimum(u, 1.0 - u) * 5.2, np.minimum(v, 1.0 - v) * 3.6)
     edge_vignette = np.clip(edge_dist, 0.0, 1.0)
     edge_dark = (1.0 - edge_vignette) * 14.0
 
-    canvas[:, :, 0] = np.clip(229.0 + shade - edge_dark, 0.0, 255.0)
-    canvas[:, :, 1] = np.clip(218.0 + shade * 0.94 - edge_dark, 0.0, 255.0)
-    canvas[:, :, 2] = np.clip(192.0 + shade * 0.85 - edge_dark * 0.9, 0.0, 255.0)
+    canvas[:, :, 0] = np.clip(218.0 + shade - edge_dark, 0.0, 255.0)
+    canvas[:, :, 1] = np.clip(204.0 + shade * 0.94 - edge_dark, 0.0, 255.0)
+    canvas[:, :, 2] = np.clip(176.0 + shade * 0.85 - edge_dark * 0.9, 0.0, 255.0)
 
-    # Fit handwritten marker text comfortably with natural margins
-    max_w = w * 0.78
-    base_fs = 88.0 if len(text) <= 6 else 74.0
-    measured = measure_text_width(text, base_fs, tracking=0.055, handwritten=True)
-    font_size = base_fs * min(1.0, max_w / max(measured, 1.0))
-    stroke_r = max(4.2, font_size * 0.068)
-
+    # Render organic black permanent-marker handwriting via FreeType (YuseiMagic-Regular.ttf)
     ink_buf = np.zeros((h, w), dtype=np.float64)
-    y_top = (h - font_size) * 0.48
+    px_size = 98.0 if len(text) <= 6 else 86.0
+    y_top = 34.0 if len(text) <= 6 else 42.0
     if "\u2084" in text:
-        y_top -= font_size * 0.06
-    render_text_to_alpha(
+        px_size = 96.0
+        y_top = 34.0
+
+    used_ft = _render_truetype_text_to_alpha(
         ink_buf,
         text,
+        font_candidates=_FONT_MARKER_HANDWRITTEN,
         x=w * 0.5,
         y_top=y_top,
-        font_size=font_size,
-        stroke_radius=stroke_r,
+        pixel_size=px_size,
         align="center",
-        tracking=0.055,
-        handwritten=True,
-        seed=seed,
-        aa=1.65,  # soft felt-tip ink edge absorption into crepe paper
+        tracking_px=2.0,
+        max_width=w * 0.78,
+        bold_dilate=1,
+        handwritten_seed=seed,
+        fallback_stroke_radius=max(4.2, px_size * 0.062),
+        fallback_tracking=0.055,
+        fallback_handwritten=True,
     )
+    if not used_ft:
+        # Ensure clean fit if fallback was invoked
+        ink_buf.fill(0.0)
+        max_w = w * 0.78
+        base_fs = 88.0 if len(text) <= 6 else 74.0
+        measured = measure_text_width(text, base_fs, tracking=0.055, handwritten=True)
+        font_size = base_fs * min(1.0, max_w / max(measured, 1.0))
+        stroke_r = max(4.2, font_size * 0.068)
+        yt = (h - font_size) * 0.48 - (font_size * 0.06 if "\u2084" in text else 0.0)
+        render_text_to_alpha(
+            ink_buf,
+            text,
+            x=w * 0.5,
+            y_top=yt,
+            font_size=font_size,
+            stroke_radius=stroke_r,
+            align="center",
+            tracking=0.055,
+            handwritten=True,
+            seed=seed,
+            aa=1.65,
+        )
 
-    # Modulate felt-tip ink density slightly by crepe ridge valleys for realism
-    ink_mod = np.clip(ink_buf * (0.92 + 0.14 * (1.0 - height)), 0.0, 1.0)
-    _composite_color(canvas, ink_mod, (17.0, 18.0, 22.0), opacity=0.96)
+    # Soft felt-tip ink absorption & dry-fiber modulation across crepe ridges
+    ink_bleed = np.clip(ink_buf * (0.88 + 0.22 * (1.0 - height) + 0.08 * (fiber - 0.5)), 0.0, 1.0)
+    _composite_color(canvas, ink_bleed, (16.0, 17.0, 21.0), opacity=0.95)
 
     return np.clip(np.rint(canvas), 0, 255).astype(np.uint8)
 
 
-def generate_tape_crepe_normal(seed: int = 777, scale: float = 2.5) -> np.ndarray:
+def generate_tape_crepe_normal(seed: int = 777, scale: float = 3.1) -> np.ndarray:
     """Generate a ``512x192`` OpenGL tangent-space RGB normal map (``Non-Color``).
 
     Computed via periodic central differences on :func:`_crepe_heightfield`.
@@ -1472,7 +1907,6 @@ def generate_gas_medallion_texture() -> np.ndarray:
     # Deep navy-blue vitreous enamel interior (#102652 -> #091736 radial depth)
     enamel_mask = _smoothstep_cov(rr - 114.0, aa=1.4)
     r_norm = np.clip(rr / 114.0, 0.0, 1.0)
-    # Subtle off-center enamel gloss highlight
     hl = np.exp(-((xs + 28.0) ** 2 + (ys + 32.0) ** 2) / (2.0 * 44.0 * 44.0)) * 22.0
     en_r = np.clip(16.0 - 6.0 * r_norm + hl * 0.65, 0.0, 255.0)
     en_g = np.clip(40.0 - 15.0 * r_norm + hl * 0.85, 0.0, 255.0)
@@ -1492,17 +1926,21 @@ def generate_gas_medallion_texture() -> np.ndarray:
     stroke_ring_sdf(inner_ring, cx, cy, 102.0, 2.0, aa=1.1)
     _composite_color(canvas, inner_ring, (212.0, 222.0, 240.0), opacity=0.55)
 
-    # Centered bold white sans-serif "GAS"
+    # Centered bold white TrueType industrial "GAS"
     txt_buf = np.zeros((h, w), dtype=np.float64)
-    render_text_to_alpha(
+    _render_truetype_text_to_alpha(
         txt_buf,
         VALVE_CAP_TEXT,
+        font_candidates=_FONT_INDUSTRIAL_BOLD,
         x=cx,
         y_top=cy - 34.0,
-        font_size=68.0,
-        stroke_radius=5.2,
+        pixel_size=82.0,
         align="center",
-        tracking=0.14,
+        tracking_px=5.0,
+        max_width=172.0,
+        bold_dilate=1,
+        fallback_stroke_radius=5.2,
+        fallback_tracking=0.14,
     )
     _composite_color(canvas, txt_buf, (248.0, 249.0, 252.0), opacity=1.0)
 
@@ -1527,23 +1965,20 @@ def generate_dial_ticks_texture() -> np.ndarray:
     ys = np.arange(h, dtype=np.float64)[:, None] + 0.5 - cy
     rr = np.hypot(xs, ys)
 
-    # Dark anodized plate (#15171C) with subtle metallic ring highlight
-    canvas[:, :, 0] = 21.0
-    canvas[:, :, 1] = 23.0
-    canvas[:, :, 2] = 28.0
+    canvas[:, :, 0] = 20.0
+    canvas[:, :, 1] = 22.0
+    canvas[:, :, 2] = 26.0
 
     outer_ring = np.zeros((h, w), dtype=np.float64)
     stroke_ring_sdf(outer_ring, cx, cy, 246.0, 6.0, aa=1.2)
     _composite_color(canvas, outer_ring, (148.0, 152.0, 160.0), opacity=0.85)
 
-    # Radial ticks sweeping from -135 deg (7:30) clockwise through top (0 deg) to +135 deg (4:30)
     tick_buf = np.zeros((h, w), dtype=np.float64)
     segs: list[tuple[float, float, float, float, float, float]] = []
-    num_steps = 20  # 0..10 in 0.5 increments
+    num_steps = 20
     for i in range(num_steps + 1):
         frac = i / float(num_steps)
         angle_deg = -135.0 + frac * 270.0
-        # 0 deg = straight UP (-y in image coords)
         rad = math.radians(angle_deg)
         dx = math.sin(rad)
         dy = -math.cos(rad)
@@ -1554,25 +1989,25 @@ def generate_dial_ticks_texture() -> np.ndarray:
         segs.append((cx + dx * r_in, cy + dy * r_in, cx + dx * r_out, cy + dy * r_out, sr, sr))
     draw_capsules_sdf(tick_buf, segs, aa=1.1)
 
-    # Crisp numerals 0, 2, 4, 6, 8, 10 along outer perimeter
     for val in (0, 2, 4, 6, 8, 10):
         frac = val / 10.0
         angle_deg = -135.0 + frac * 270.0
         rad = math.radians(angle_deg)
         tx = cx + math.sin(rad) * 224.0
-        ty = cy - math.cos(rad) * 224.0 - 11.0
-        render_text_to_alpha(
+        ty = cy - math.cos(rad) * 224.0 - 12.0
+        _render_truetype_text_to_alpha(
             tick_buf,
             str(val),
+            font_candidates=_FONT_INDUSTRIAL_BOLD,
             x=tx,
             y_top=ty,
-            font_size=22.0,
-            stroke_radius=1.65,
+            pixel_size=26.0,
             align="center",
-            tracking=0.06,
+            tracking_px=0.5,
+            fallback_stroke_radius=1.65,
+            fallback_tracking=0.06,
         )
 
-    # Inner recessed dial seating ring
     inner_shadow = _smoothstep_cov(rr - 156.0, aa=2.0)
     _composite_color(canvas, inner_shadow, (10.0, 11.0, 13.0), opacity=0.75)
     _composite_color(canvas, tick_buf, (238.0, 240.0, 244.0), opacity=0.98)
@@ -1581,7 +2016,7 @@ def generate_dial_ticks_texture() -> np.ndarray:
 
 
 # ---------------------------------------------------------------------------
-# 5. Heat-Tempered Rainbow Steel Oxidation LUT (64 x 256)
+# 5. Physically Grounded Heat-Tempered Stainless Oxidation LUT (64 x 256)
 # ---------------------------------------------------------------------------
 
 
@@ -1601,38 +2036,38 @@ def generate_steel_heat_temper_texture(subtle: bool = False) -> np.ndarray:
     w, h = spec.width, spec.height
 
     if subtle:
-        # Milder patina for Argon/Neon lower pedestals (linear RGB stops)
+        # Realistic muted patina for Argon/Neon lower pedestals (linear RGB stops)
         stops = (
-            (0.00, (0.68, 0.70, 0.73)),
-            (0.58, (0.66, 0.68, 0.71)),
-            (0.74, (0.72, 0.64, 0.48)),
-            (0.88, (0.48, 0.44, 0.56)),
-            (1.00, (0.34, 0.40, 0.54)),
+            (0.00, (0.64, 0.66, 0.69)),
+            (0.56, (0.62, 0.64, 0.67)),
+            (0.74, (0.64, 0.56, 0.42)),  # muted straw
+            (0.88, (0.45, 0.42, 0.52)),  # muted slate-plum
+            (1.00, (0.34, 0.40, 0.52)),  # tempered cool blue-steel
         )
         seed = 6201
     else:
-        # Full rainbow thermal-tempering gradient (Exp2 §4.1 exact stops, linear RGB)
+        # Physically grounded desaturated stainless temper colors (no neon rainbow clipping!)
+        # Preserves silver bottom, warm straw/amber mid (R>B+25), and cool steel-blue top (B>R+25)
         stops = (
-            (0.00, (0.68, 0.70, 0.73)),  # bright polished stainless steel
-            (0.42, (0.66, 0.68, 0.71)),  # steel transition
-            (0.52, (0.78, 0.68, 0.42)),  # straw gold (~220 C)
-            (0.62, (0.72, 0.42, 0.16)),  # amber bronze (~255 C)
-            (0.72, (0.44, 0.18, 0.46)),  # magenta-violet (~280 C)
-            (0.82, (0.14, 0.24, 0.58)),  # tempered cobalt blue (~305 C)
-            (0.93, (0.22, 0.25, 0.30)),  # gunmetal blue-gray (~340 C)
-            (1.00, (0.20, 0.23, 0.28)),
+            (0.00, (0.64, 0.66, 0.69)),  # brushed stainless steel
+            (0.44, (0.62, 0.64, 0.67)),  # steel transition
+            (0.54, (0.68, 0.60, 0.43)),  # champagne straw (~220 C)
+            (0.63, (0.60, 0.44, 0.27)),  # muted warm bronze-amber (~255 C)
+            (0.72, (0.42, 0.32, 0.44)),  # smoky plum-violet oxide (~280 C)
+            (0.82, (0.28, 0.37, 0.54)),  # tempered steel-blue (~305 C)
+            (0.92, (0.24, 0.26, 0.30)),  # gunmetal heat-dulled oxide (~340 C)
+            (1.00, (0.21, 0.23, 0.27)),
         )
         seed = 6101
 
-    # Top row (y=0) is V=1.0; bottom row (y=h-1) is V=0.0
     v_base = 1.0 - (np.arange(h, dtype=np.float64)[:, None] / float(h - 1))
-    # Subtle organic heat wave variation around circumference (seamless horizontally)
-    heat_wave = _fbm_tileable(h, w, ((4, 6, 0.6), (8, 12, 0.4)), seed)
-    v_eff = np.clip(v_base + (heat_wave - 0.5) * 0.045, 0.0, 1.0)
+    # Organic azimuthal flame blotching along circumference (seamless horizontally)
+    heat_wave = _fbm_tileable(h, w, ((3, 5, 0.55), (8, 12, 0.30), (16, 20, 0.15)), seed)
+    v_eff = np.clip(v_base + (heat_wave - 0.5) * 0.068, 0.0, 1.0)
 
-    # Turned-steel horizontal lathe micro-brush grain
-    brush = _fbm_tileable(h, w, ((2, 64, 0.65), (4, 128, 0.35)), seed + 17)
-    brush_mul = 0.94 + 0.12 * brush
+    # Fine turned-steel horizontal lathe micro-scratches + subtle axial heat streaks
+    brush = _fbm_tileable(h, w, ((2, 64, 0.55), (4, 128, 0.30), (16, 8, 0.15)), seed + 17)
+    brush_mul = 0.89 + 0.20 * brush
 
     pos = np.array([s[0] for s in stops], dtype=np.float64)
     lin = np.zeros((h, w, 3), dtype=np.float64)
@@ -1652,16 +2087,16 @@ def generate_steel_heat_temper_texture(subtle: bool = False) -> np.ndarray:
 
 
 def generate_bench_epoxy_albedo_texture() -> np.ndarray:
-    """Generate ``256x256`` tileable dark charcoal/slate epoxy sRGB albedo map."""
+    """Generate ``256x256`` tileable deep obsidian-charcoal epoxy sRGB albedo map."""
     spec = TEXTURE_SPECS["bench_epoxy_albedo"]
     w, h = spec.width, spec.height
     mottle = _fbm_tileable(h, w, ((4, 4, 0.50), (12, 12, 0.30), (32, 32, 0.20)), seed=8101)
-    # Linear RGB centered on (0.018, 0.020, 0.024) with subtle lab patina variation
-    delta = (mottle - 0.5) * 0.005
+    # Deep neutral obsidian-charcoal linear RGB centered around (0.0095, 0.0095, 0.0102)
+    delta = (mottle - 0.5) * 0.0072
     lin = np.empty((h, w, 3), dtype=np.float64)
-    lin[:, :, 0] = np.clip(0.018 + delta * 0.9, 0.010, 0.032)
-    lin[:, :, 1] = np.clip(0.020 + delta * 1.0, 0.012, 0.035)
-    lin[:, :, 2] = np.clip(0.024 + delta * 1.1, 0.015, 0.040)
+    lin[:, :, 0] = np.clip(0.0095 + delta, 0.0045, 0.020)
+    lin[:, :, 1] = np.clip(0.0095 + delta, 0.0045, 0.020)
+    lin[:, :, 2] = np.clip(0.0102 + delta, 0.0050, 0.021)
 
     rgba = np.empty((h, w, 4), dtype=np.uint8)
     rgba[:, :, :3] = _linear_to_srgb_u8(lin)
@@ -1670,21 +2105,19 @@ def generate_bench_epoxy_albedo_texture() -> np.ndarray:
 
 
 def generate_bench_epoxy_orm_texture() -> np.ndarray:
-    """Generate ``256x256`` tileable glTF ORM map (R=AO 1.0, G=Roughness [0.18..0.36], B=Metallic 0.0)."""
+    """Generate ``256x256`` tileable glTF ORM map (R=AO 1.0, G=Roughness [0.18..0.34], B=Metallic 0.0)."""
     spec = TEXTURE_SPECS["bench_epoxy_orm"]
     w, h = spec.width, spec.height
-    # Broad lab wipe smudges + fine micro-matte epoxy grain
     smudge = _fbm_tileable(h, w, ((3, 3, 0.55), (8, 8, 0.30), (24, 24, 0.15)), seed=8201)
-    # Stretch contrast cleanly into [0.18, 0.36] satin-matte roughness range
     s_min = float(smudge.min())
     s_max = float(smudge.max())
     norm = (smudge - s_min) / max(s_max - s_min, 1e-6)
-    rough = 0.18 + norm * (0.36 - 0.18)
+    rough = 0.18 + norm * (0.335 - 0.18)
 
     rgba = np.empty((h, w, 4), dtype=np.uint8)
-    rgba[:, :, 0] = 255  # AO = 1.0
-    rgba[:, :, 1] = np.clip(np.rint(rough * 255.0), 46, 92).astype(np.uint8)
-    rgba[:, :, 2] = 0  # Metallic = 0.0
+    rgba[:, :, 0] = 255
+    rgba[:, :, 1] = np.clip(np.rint(rough * 255.0), 46, 88).astype(np.uint8)
+    rgba[:, :, 2] = 0
     rgba[:, :, 3] = 255
     return rgba
 
@@ -1695,10 +2128,11 @@ def generate_bench_epoxy_orm_texture() -> np.ndarray:
 
 
 def generate_all_textures() -> dict[str, np.ndarray]:
-    """Generate all 14 procedural RGBA uint8 textures keyed by ``TEXTURE_SPECS``."""
+    """Generate all 15 procedural RGBA uint8 textures keyed by ``TEXTURE_SPECS``."""
     out: dict[str, np.ndarray] = {
         "plaque_argon": generate_plaque_texture("argon"),
         "plaque_neon": generate_plaque_texture("neon"),
+        "plaque_orm": generate_plaque_orm_texture(),
         "tape_crepe_normal": generate_tape_crepe_normal(),
         "gas_cap_medallion": generate_gas_medallion_texture(),
         "bakelite_dial_ticks": generate_dial_ticks_texture(),

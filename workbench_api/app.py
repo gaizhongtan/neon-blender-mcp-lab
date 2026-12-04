@@ -222,6 +222,79 @@ class RawPathSecurityMiddleware:
         await self.app(scope, receive, send)
 
 
+MAX_HTTP_BODY_BYTES: int = 16 * 1024 * 1024
+
+
+class _BodyTooLargeError(Exception):
+    """Internal sentinel raised when a streamed HTTP request body exceeds MAX_HTTP_BODY_BYTES."""
+
+
+class MaxBodySizeMiddleware:
+    """ASGI middleware enforcing a strict byte ceiling on HTTP request bodies (Content-Length & chunked)."""
+
+    def __init__(self, app: ASGIApp, *, max_bytes: int = MAX_HTTP_BODY_BYTES) -> None:
+        self.app = app
+        self.max_bytes = max(1, int(max_bytes))
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+
+        # Fast-reject declared Content-Length exceeding max_bytes before reading body
+        for raw_key, raw_val in scope.get("headers") or ():
+            if raw_key.lower() == b"content-length":
+                try:
+                    declared = int(raw_val.decode("ascii").strip())
+                except (UnicodeDecodeError, ValueError):
+                    break
+                if declared > self.max_bytes:
+                    resp = JSONResponse(
+                        {
+                            "error_code": "REQUEST_TOO_LARGE",
+                            "message": f"Request body exceeds maximum allowed size ({self.max_bytes} bytes)",
+                            "detail": f"Request body exceeds maximum allowed size ({self.max_bytes} bytes)",
+                        },
+                        status_code=413,
+                    )
+                    await resp(scope, receive, send)
+                    return
+                break
+
+        received_bytes = 0
+        response_started = False
+
+        async def _guarded_receive() -> dict[str, Any]:
+            nonlocal received_bytes
+            message = await receive()
+            if message.get("type") == "http.request":
+                chunk = message.get("body") or b""
+                received_bytes += len(chunk)
+                if received_bytes > self.max_bytes:
+                    raise _BodyTooLargeError()
+            return message
+
+        async def _tracking_send(message: dict[str, Any]) -> None:
+            nonlocal response_started
+            if message.get("type") == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, _guarded_receive, _tracking_send)
+        except _BodyTooLargeError:
+            if not response_started:
+                resp = JSONResponse(
+                    {
+                        "error_code": "REQUEST_TOO_LARGE",
+                        "message": f"Request body exceeds maximum allowed size ({self.max_bytes} bytes)",
+                        "detail": f"Request body exceeds maximum allowed size ({self.max_bytes} bytes)",
+                    },
+                    status_code=413,
+                )
+                await resp(scope, receive, send)
+
+
 class JailedStaticRoute(Route):
     """Serves static frontend assets without ever matching or shadowing reserved API namespaces."""
 
@@ -548,8 +621,9 @@ def create_app(
     # ------------------------------------------------------------------
     # Middleware Stack (LIFO: LAST added runs FIRST / outermost!)
     # 1. CORSMiddleware (inner)
-    # 2. OriginValidationMiddleware (middle: protects /mcp before CORS & 307 redirects)
-    # 3. RawPathSecurityMiddleware (outermost: blocks traversal/encoding before all routing)
+    # 2. OriginValidationMiddleware (protects /mcp before CORS & 307 redirects)
+    # 3. MaxBodySizeMiddleware (enforces 16 MiB HTTP 413 on Content-Length & chunked streams)
+    # 4. RawPathSecurityMiddleware (outermost: blocks traversal/encoding before all routing)
     # ------------------------------------------------------------------
     app.add_middleware(
         CORSMiddleware,
@@ -564,6 +638,7 @@ def create_app(
         protected_paths=("/mcp",),
         allowed_origins=all_allowed_origins,
     )
+    app.add_middleware(MaxBodySizeMiddleware, max_bytes=MAX_HTTP_BODY_BYTES)
     app.add_middleware(RawPathSecurityMiddleware)
 
     # ------------------------------------------------------------------
@@ -637,15 +712,17 @@ def create_app(
     async def api_scene_build(
         body: SceneBuildRequest = Body(default_factory=SceneBuildRequest),
     ) -> Any:
-        if supervisor.active_job is not None:
+        try:
+            build_job = supervisor.acquire_build_job(body.preset)
+        except RenderConflictError as exc:
             return JSONResponse(
                 status_code=409,
                 content=sanitize_for_json(
                     {
                         "error_code": "RENDER_IN_PROGRESS",
-                        "message": "Another render job is currently in progress",
-                        "detail": "Another render job is currently in progress",
-                        "active_job": supervisor.active_job,
+                        "message": "Another render or scene build job is currently in progress",
+                        "detail": "Another render or scene build job is currently in progress",
+                        "active_job": exc.active_job,
                     }
                 ),
             )
@@ -697,6 +774,7 @@ def create_app(
                 glb_bytes = int(exp_sc.get("bytes") or 0)
         finally:
             _IN_SUPERVISED_REST.reset(cv)
+            supervisor.release_build_job(build_job)
 
         duration_ms = int((time.monotonic() - t0) * 1000)
         await ws_hub.broadcast(

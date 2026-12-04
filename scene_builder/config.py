@@ -84,17 +84,17 @@ class BenchSpec:
     backsplash_y_front: float = 0.46
     backsplash_y_back: float = 0.50
     backsplash_height: float = 0.12
-    rear_shelf_x_half: float = 1.50
+    rear_shelf_x_half: float = 1.60
     rear_shelf_y_front: float = 0.50
-    rear_shelf_y_back: float = 0.95
-    wall_x_half: float = 1.80
-    wall_y_front: float = 0.95
-    wall_y_back: float = 0.98
+    rear_shelf_y_back: float = 1.35
+    wall_x_half: float = 2.40
+    wall_y_front: float = 1.35
+    wall_y_back: float = 1.40
     wall_z_min: float = -0.40
-    wall_z_max: float = 1.40
+    wall_z_max: float = 1.55
     wall_panel_count: int = 24
-    wall_slat_width: float = 0.144
-    wall_slat_pitch: float = 0.150
+    wall_slat_width: float = 0.190
+    wall_slat_pitch: float = 0.200
 
 
 BENCH_SPEC = BenchSpec()
@@ -111,10 +111,10 @@ class BokehPropSpec:
 
 
 BOKEH_PROPS: tuple[BokehPropSpec, ...] = (
-    BokehPropSpec("Bokeh_Amber_Bottle_L", "amber_bottle", -0.950, 0.580, 0.042, 0.185),
-    BokehPropSpec("Bokeh_RedStopper_Bottle_L", "red_stopper_bottle", -1.050, 0.630, 0.034, 0.295),
-    BokehPropSpec("Bokeh_Amber_Bottle_R", "amber_bottle", 0.960, 0.580, 0.042, 0.195),
-    BokehPropSpec("Bokeh_Erlenmeyer_R", "erlenmeyer", 1.080, 0.640, 0.054, 0.215),
+    BokehPropSpec("Bokeh_Amber_Bottle_L", "amber_bottle", -1.140, 0.620, 0.048, 0.255),
+    BokehPropSpec("Bokeh_RedStopper_Bottle_L", "red_stopper_bottle", -0.680, 0.660, 0.038, 0.325),
+    BokehPropSpec("Bokeh_Amber_Bottle_R", "amber_bottle", 0.690, 0.650, 0.046, 0.245),
+    BokehPropSpec("Bokeh_Erlenmeyer_R", "erlenmeyer", 1.150, 0.640, 0.062, 0.270),
 )
 
 # ---------------------------------------------------------------------------
@@ -519,8 +519,8 @@ class TapeSpec:
 TAPE_Z_NOMINAL: float = 0.00040
 TAPE_Z_TOP_NOMINAL: float = 0.00056
 TAPE_THICKNESS: float = 0.00018
-TAPE_CRINKLE_AMP: float = 0.00008
-TAPE_TEAR_AMP: float = 0.0030
+TAPE_CRINKLE_AMP: float = 0.00010
+TAPE_TEAR_AMP: float = 0.0040
 
 TAPE_SPECS: tuple[TapeSpec, ...] = (
     TapeSpec(
@@ -609,6 +609,7 @@ class TextureSpec:
 TEXTURE_SPECS: dict[str, TextureSpec] = {
     "plaque_argon": TextureSpec("plaque_argon", "plaque_argon_g5000.png", 1024, 742, "sRGB"),
     "plaque_neon": TextureSpec("plaque_neon", "plaque_neon_g5000.png", 1024, 742, "sRGB"),
+    "plaque_orm": TextureSpec("plaque_orm", "plaque_orm.png", 1024, 742, "Non-Color"),
     "tape_argon": TextureSpec("tape_argon", "tape_argon.png", 512, 192, "sRGB"),
     "tape_carbon": TextureSpec("tape_carbon", "tape_carbon.png", 512, 192, "sRGB"),
     "tape_carbon_ch4": TextureSpec("tape_carbon_ch4", "tape_carbon_ch4.png", 512, 192, "sRGB"),

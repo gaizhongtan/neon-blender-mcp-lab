@@ -345,8 +345,8 @@ def _build_base_emboss_mesh(
     loaded_font = bpy.data.fonts.load(SYSTEM_EMBOSS_FONT_PATH)
     try:
         line_specs = (
-            (BASE_EMBOSS_LINE1, 0.0068, 0.0056, 1.05),   # H-4000 upper
-            (BASE_EMBOSS_LINE2, 0.0046, -0.0052, 1.12),  # TIRRILL USA lower
+            (BASE_EMBOSS_LINE1, 0.0078, 0.0058, 1.06),   # H-4000 upper
+            (BASE_EMBOSS_LINE2, 0.0052, -0.0054, 1.14),  # TIRRILL USA lower
         )
         for idx, (body, fsize, y_off, char_space) in enumerate(line_specs):
             fc = bpy.data.curves.new(f"TmpEmboss_{title}_{idx}", type="FONT")
@@ -354,10 +354,10 @@ def _build_base_emboss_mesh(
             fc.font = loaded_font
             fc.size = fsize
             fc.space_character = char_space
-            fc.extrude = 0.00075
-            fc.bevel_depth = 0.00014
-            fc.bevel_resolution = 0
-            fc.resolution_u = 2
+            fc.extrude = 0.00110
+            fc.bevel_depth = 0.00024
+            fc.bevel_resolution = 2
+            fc.resolution_u = 4
             fc.align_x = "CENTER"
             fc.align_y = "CENTER"
             tmp_obj = bpy.data.objects.new(f"TmpEmbossObj_{title}_{idx}", fc)
@@ -373,7 +373,7 @@ def _build_base_emboss_mesh(
             bpy.data.meshes.remove(eval_mesh)
             bmesh.ops.transform(
                 bm_tmp,
-                matrix=Matrix.Translation((0.0, y_off, 0.00035)),
+                matrix=Matrix.Translation((0.0, y_off, 0.00045)),
                 verts=bm_tmp.verts,
             )
             vmap = [bm.verts.new(v.co) for v in bm_tmp.verts]
@@ -387,18 +387,19 @@ def _build_base_emboss_mesh(
     finally:
         bpy.data.fonts.remove(loaded_font)
 
-    # Raised horizontal cast divider bar between H-4000 and TIRRILL USA
-    bar_x = 0.0170  # length 0.034 m
-    bar_y0, bar_y1 = -0.0005, 0.0005
-    bar_z0, bar_z1 = -0.0002, 0.00105
-    v000 = bm.verts.new((-bar_x, bar_y0, bar_z0))
-    v100 = bm.verts.new((bar_x, bar_y0, bar_z0))
-    v110 = bm.verts.new((bar_x, bar_y1, bar_z0))
-    v010 = bm.verts.new((-bar_x, bar_y1, bar_z0))
-    v001 = bm.verts.new((-bar_x, bar_y0, bar_z1))
-    v101 = bm.verts.new((bar_x, bar_y0, bar_z1))
-    v111 = bm.verts.new((bar_x, bar_y1, bar_z1))
-    v011 = bm.verts.new((-bar_x, bar_y1, bar_z1))
+    # Raised beveled horizontal cast divider bar between H-4000 and TIRRILL USA
+    bar_x = 0.0180
+    bar_y0, bar_y1 = -0.0006, 0.0006
+    bar_z0, bar_z1 = -0.0002, 0.00130
+    bm_bar = bmesh.new()
+    v000 = bm_bar.verts.new((-bar_x, bar_y0, bar_z0))
+    v100 = bm_bar.verts.new((bar_x, bar_y0, bar_z0))
+    v110 = bm_bar.verts.new((bar_x, bar_y1, bar_z0))
+    v010 = bm_bar.verts.new((-bar_x, bar_y1, bar_z0))
+    v001 = bm_bar.verts.new((-bar_x, bar_y0, bar_z1))
+    v101 = bm_bar.verts.new((bar_x, bar_y0, bar_z1))
+    v111 = bm_bar.verts.new((bar_x, bar_y1, bar_z1))
+    v011 = bm_bar.verts.new((-bar_x, bar_y1, bar_z1))
     for q in (
         (v000, v010, v110, v100),
         (v001, v101, v111, v011),
@@ -407,8 +408,24 @@ def _build_base_emboss_mesh(
         (v010, v000, v001, v011),
         (v100, v110, v111, v101),
     ):
-        f = bm.faces.new(q)
-        f.material_index = 0
+        bm_bar.faces.new(q)
+    top_edges = [e for e in bm_bar.edges if all(abs(v.co.z - bar_z1) < 1e-5 for v in e.verts)]
+    if top_edges:
+        bmesh.ops.bevel(
+            bm_bar,
+            geom=top_edges,
+            offset=0.00022,
+            offset_type="OFFSET",
+            segments=2,
+            profile=0.5,
+            affect="EDGES",
+            clamp_overlap=True,
+        )
+    vmap_b = [bm.verts.new(v.co) for v in bm_bar.verts]
+    for f in bm_bar.faces:
+        nf = bm.faces.new([vmap_b[v.index] for v in f.verts])
+        nf.material_index = 0
+    bm_bar.free()
 
     # Seat slightly embedded (-0.0001 m) into front sloped bevel so zero floating
     emboss_loc = (x, y + mid_y + ny_out * 0.0001, mid_z + nz_out * 0.0001)
@@ -876,7 +893,8 @@ def build_tirrill_lower_stand(
     """Build shared Tirrill lower stand used by all 4 elemental stations."""
     t = TIRRILL_SPEC
     base_obj = _build_hex_burner_base(title, x, y, collection, materials["Mat_Cast_Iron"])
-    emboss_obj = _build_base_emboss_mesh(title, x, y, collection, materials["Mat_Cast_Iron"])
+    emboss_mat = materials.get("Mat_Cast_Iron_Relief", materials["Mat_Cast_Iron"])
+    emboss_obj = _build_base_emboss_mesh(title, x, y, collection, emboss_mat)
     manifold_obj = _build_tirrill_manifold_and_throat(title, x, y, collection, materials)
     knob_obj = _build_needle_knob(title, x, y, collection, materials)
     collar_obj = _build_air_collar(title, x, y, air_collar_deg, collection, materials)
