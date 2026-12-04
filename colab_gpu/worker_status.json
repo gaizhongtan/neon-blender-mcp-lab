@@ -1,6 +1,6 @@
 {
-  "state": "running",
-  "updated_at": "2026-12-04T15:12:06Z",
+  "state": "idle",
+  "updated_at": "2026-12-04T15:12:36Z",
   "branch": "gpu-render",
   "cache_root": "/content/neon_blender_gpu_cache",
   "cpu_count": 12,
@@ -31,16 +31,8 @@
     "blender_version": "5.2.5 LTS",
     "python_version": "3.13.13"
   },
-  "current_job": "job_002_lookdev_v2",
-  "progress": {
-    "updated_at": "2026-12-04T15:11:58Z",
-    "action": "render_stills",
-    "done": 8,
-    "total": 12,
-    "last_shot": "S14",
-    "last_seconds": 16.86,
-    "compute_backend": "OPTIX"
-  },
-  "last_completed_job": "job_001_lookdev_v1",
+  "current_job": null,
+  "progress": null,
+  "last_completed_job": "job_002_lookdev_v2",
   "error": null
 }
