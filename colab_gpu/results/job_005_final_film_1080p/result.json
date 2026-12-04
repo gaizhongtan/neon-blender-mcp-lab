@@ -1,0 +1,64 @@
+{
+  "status": "ok",
+  "action": "render_film",
+  "completed_at": "2026-12-04T17:05:11Z",
+  "elapsed_sec": 4993.25,
+  "build_info": {
+    "source": "scene_builder",
+    "preset": "animated_20shot",
+    "object_count": 151,
+    "active_camera": "Cam_S01"
+  },
+  "device_info": {
+    "requested_device": "AUTO",
+    "cycles_device": "GPU",
+    "compute_backend": "OPTIX",
+    "enabled_devices": [
+      {
+        "name": "NVIDIA L4",
+        "type": "OPTIX"
+      }
+    ],
+    "denoiser": "OPENIMAGEDENOISE",
+    "denoising_use_gpu": true,
+    "has_oidn_gpu": true,
+    "has_optix_denoiser": true,
+    "blender_version": "5.2.5 LTS",
+    "python_version": "3.13.13"
+  },
+  "frames_dir": "/content/neon_blender_gpu_cache/job_005_final_film_1080p/frames",
+  "audio_wav": "/content/neon_blender_gpu_cache/job_005_final_film_1080p/soundtrack_48k_stereo.wav",
+  "audio_offset_sec": 0.0,
+  "fps": 24,
+  "frame_start": 0,
+  "frame_end": 714,
+  "frame_step": 1,
+  "frames_3d": 715,
+  "frames_end_card": 125,
+  "total_frames": 840,
+  "rendered_now": 715,
+  "skipped_cached": 0,
+  "width": 1920,
+  "height": 1080,
+  "samples": 36,
+  "copied_previews": [
+    "preview_f0080.png",
+    "preview_f0262.png",
+    "preview_f0405.png",
+    "preview_f0540.png",
+    "preview_f0640.png",
+    "preview_f0780.png"
+  ],
+  "exports": {},
+  "mux": {
+    "mp4_filename": "gemini_elements_3d_reproduction.mp4",
+    "mp4_bytes": 11467453,
+    "mp4_sha256": "80c0890f061b03e0606d88a2158603887fd9d4cfb22aafca580132c35eb9f2aa",
+    "contact_sheet": "contact_sheet.png"
+  },
+  "job_id": "job_005_final_film_1080p",
+  "total_wall_sec": 5019.07,
+  "published_artifacts": [
+    "artifacts/gemini_elements_3d_reproduction.mp4"
+  ]
+}
