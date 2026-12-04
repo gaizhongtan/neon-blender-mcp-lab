@@ -1203,11 +1203,11 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (77, 0.0, "CONSTANT"),
-                (78, 7.0, "LINEAR"),
-                (80, 14.0, "LINEAR"),
-                (84, 17.5, "BEZIER"),
-                (92, 14.5, "CONSTANT"),
-                (FRAME_END, 14.5, "CONSTANT"),
+                (78, 5.5, "LINEAR"),
+                (80, 11.0, "LINEAR"),
+                (84, 13.8, "BEZIER"),
+                (92, 11.2, "CONSTANT"),
+                (FRAME_END, 11.2, "CONSTANT"),
             ],
         )
     l_bn_ar = bpy.data.objects.get("Light_Bench_Argon")
@@ -1219,9 +1219,9 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (79, 0.0, "CONSTANT"),
-                (80, 2.2, "BEZIER"),
-                (92, 6.4, "CONSTANT"),
-                (FRAME_END, 6.4, "CONSTANT"),
+                (80, 1.8, "BEZIER"),
+                (92, 5.2, "CONSTANT"),
+                (FRAME_END, 5.2, "CONSTANT"),
             ],
         )
 
@@ -1315,14 +1315,14 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         c_light_kf: list[tuple[int, float, str]] = [
             (0, 0.0, "CONSTANT"),
             (246, 0.0, "CONSTANT"),
-            (247, 4.6, "LINEAR"),
-            (255, 19.2, "BEZIER"),
-            (258, 14.8, "LINEAR"),
+            (247, 5.2, "LINEAR"),
+            (255, 22.0, "BEZIER"),
+            (258, 17.2, "LINEAR"),
         ]
         for f in range(261, FRAME_END + 1, 3):
             phase = (f - 258) / 24.0
-            e = 14.8 + 1.1 * math.sin(2.0 * math.pi * 2.4 * phase) + 0.65 * math.cos(2.0 * math.pi * 4.1 * phase)
-            c_light_kf.append((f, round(max(12.8, min(16.8, e)), 3), "LINEAR"))
+            e = 17.2 + 1.2 * math.sin(2.0 * math.pi * 2.4 * phase) + 0.70 * math.cos(2.0 * math.pi * 4.1 * phase)
+            c_light_kf.append((f, round(max(15.0, min(19.5, e)), 3), "LINEAR"))
         _keyframe_scalar_prop(l_st_c.data, l_st_c.data, "energy", c_light_kf)
 
     l_bn_c = bpy.data.objects.get("Light_Bench_Carbon")
@@ -1334,9 +1334,9 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (246, 0.0, "CONSTANT"),
-                (247, 1.8, "BEZIER"),
-                (258, 6.0, "CONSTANT"),
-                (FRAME_END, 6.0, "CONSTANT"),
+                (247, 2.0, "BEZIER"),
+                (258, 6.8, "CONSTANT"),
+                (FRAME_END, 6.8, "CONSTANT"),
             ],
         )
 

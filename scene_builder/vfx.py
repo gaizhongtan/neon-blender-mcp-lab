@@ -320,30 +320,30 @@ STATION_LIGHT_SPECS: dict[str, tuple[dict[str, Any], ...]] = {
             "location": (-0.54, -0.025, 0.295),
             "radius": 0.035,
             "color": (0.30, 0.16, 1.00),
-            "energy": 14.5,
+            "energy": 11.2,
         },
         {
             "name": "Light_Bench_Argon",
-            "location": (-0.54, -0.090, 0.130),
-            "radius": 0.055,
+            "location": (-0.54, -0.090, 0.125),
+            "radius": 0.052,
             "color": (0.24, 0.12, 1.00),
-            "energy": 6.4,
+            "energy": 5.2,
         },
     ),
     "carbon": (
         {
             "name": "Light_Station_Carbon",
-            "location": (-0.18, -0.020, 0.330),
+            "location": (-0.18, -0.020, 0.320),
             "radius": 0.042,
             "color": (1.00, 0.48, 0.07),
-            "energy": 14.8,
+            "energy": 17.2,
         },
         {
             "name": "Light_Bench_Carbon",
             "location": (-0.18, -0.085, 0.125),
             "radius": 0.052,
             "color": (1.00, 0.46, 0.06),
-            "energy": 6.0,
+            "energy": 6.8,
         },
     ),
     "hydrogen": (
@@ -1224,7 +1224,7 @@ def _build_carbon_plume_core_volume_material(emission_strength: float) -> Any:
     nt.links.new(rw2.outputs["Value"], r_warped.inputs[0])
 
     # Analytical organic tapered flame profile r_flame(z): pinched at base -> billowing belly -> pointed flickering tip!
-    taper_z = _map_range(nt, 0.22, 0.88, 0.68, 0.10, (-540, 400), smooth=True)
+    taper_z = _map_range(nt, 0.22, 0.88, 0.78, 0.12, (-540, 400), smooth=True)
     nt.links.new(z_norm, taper_z.inputs["Value"])
     base_pinch = _map_range(nt, 0.00, 0.16, 0.40, 1.00, (-540, 520), smooth=True)
     nt.links.new(z_norm, base_pinch.inputs["Value"])

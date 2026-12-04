@@ -133,7 +133,7 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     _set_bsdf(
         bsdf,
         **{
-            "Base Color": (0.011, 0.012, 0.015, 1.0),
+            "Base Color": (0.0095, 0.0095, 0.0102, 1.0),
             "Metallic": 0.0,
             "Roughness": 0.25,
             "IOR": 1.52,
@@ -157,16 +157,16 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     _add_noise_bump(nt, bsdf, scale=180.0, detail=6.0, strength=0.018, distance=0.0004)
     mats[mat.name] = mat
 
-    # 2. Mat_Bench_Backsplash — deep matte dark curb avoiding mid-frame gray stripe or top-edge white highlight
+    # 2. Mat_Bench_Backsplash — deep matte neutral obsidian curb preventing purple/white sheen behind stations
     mat, nt, bsdf = _new_material("Mat_Bench_Backsplash")
     _set_bsdf(
         bsdf,
         **{
-            "Base Color": (0.006, 0.007, 0.009, 1.0),
+            "Base Color": (0.0045, 0.0045, 0.0045, 1.0),
             "Metallic": 0.0,
-            "Roughness": 0.62,
+            "Roughness": 0.78,
             "IOR": 1.48,
-            "Specular IOR Level": 0.20,
+            "Specular IOR Level": 0.12,
         },
     )
     _add_noise_bump(nt, bsdf, scale=120.0, detail=5.0, strength=0.04, distance=0.0006)

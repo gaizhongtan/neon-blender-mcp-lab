@@ -2091,12 +2091,12 @@ def generate_bench_epoxy_albedo_texture() -> np.ndarray:
     spec = TEXTURE_SPECS["bench_epoxy_albedo"]
     w, h = spec.width, spec.height
     mottle = _fbm_tileable(h, w, ((4, 4, 0.50), (12, 12, 0.30), (32, 32, 0.20)), seed=8101)
-    # Deep dark charcoal/slate linear RGB centered around (0.011, 0.012, 0.015) -> sRGB ~26..33
-    delta = (mottle - 0.5) * 0.0045
+    # Deep neutral obsidian-charcoal linear RGB centered around (0.0095, 0.0095, 0.0102)
+    delta = (mottle - 0.5) * 0.0038
     lin = np.empty((h, w, 3), dtype=np.float64)
-    lin[:, :, 0] = np.clip(0.011 + delta * 0.9, 0.007, 0.022)
-    lin[:, :, 1] = np.clip(0.012 + delta * 1.0, 0.008, 0.024)
-    lin[:, :, 2] = np.clip(0.015 + delta * 1.1, 0.010, 0.028)
+    lin[:, :, 0] = np.clip(0.0095 + delta, 0.006, 0.018)
+    lin[:, :, 1] = np.clip(0.0095 + delta, 0.006, 0.018)
+    lin[:, :, 2] = np.clip(0.0102 + delta, 0.0065, 0.019)
 
     rgba = np.empty((h, w, 4), dtype=np.uint8)
     rgba[:, :, :3] = _linear_to_srgb_u8(lin)
