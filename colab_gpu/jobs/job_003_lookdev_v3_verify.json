@@ -1,0 +1,37 @@
+{
+  "job_id": "job_003_lookdev_v3_verify",
+  "action": "render_stills",
+  "preset": "animated_20shot",
+  "device": "auto",
+  "denoiser": "auto",
+  "denoise": true,
+  "glare": true,
+  "width": 1920,
+  "height": 1080,
+  "samples": 64,
+  "adaptive_threshold": 0.015,
+  "max_bounces": 8,
+  "diffuse_bounces": 3,
+  "glossy_bounces": 4,
+  "transmission_bounces": 8,
+  "transparent_max_bounces": 8,
+  "volume_bounces": 2,
+  "volume_step_rate": 0.45,
+  "volume_max_steps": 128,
+  "sample_clamp_indirect": 8.0,
+  "publish_to_artifacts": false,
+  "shots": [
+    "S02",
+    "S08",
+    {
+      "shot_id": "S13_vortex",
+      "filename": "lookdev_S13_hydrogen_vortex_f405.png",
+      "camera": "Cam_S13",
+      "frame": 405,
+      "source": "blender"
+    },
+    "S14",
+    "S18",
+    "S19"
+  ]
+}

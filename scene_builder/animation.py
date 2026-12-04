@@ -93,8 +93,8 @@ NAMED_CAMERA_PRESETS: dict[str, dict[str, Any]] = {
     },
     "hydrogen_closeup": {
         "object_name": "Cam_Hydrogen_Closeup",
-        "location": [0.180, -0.960, 0.270],
-        "target": [0.180, 0.000, 0.265],
+        "location": [0.180, -0.920, 0.335],
+        "target": [0.180, 0.000, 0.335],
         "lens_mm": 65.0,
         "dof_fstop": 2.8,
     },
@@ -1315,14 +1315,14 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         c_light_kf: list[tuple[int, float, str]] = [
             (0, 0.0, "CONSTANT"),
             (246, 0.0, "CONSTANT"),
-            (247, 5.2, "LINEAR"),
-            (255, 22.5, "BEZIER"),
-            (258, 17.5, "LINEAR"),
+            (247, 4.6, "LINEAR"),
+            (255, 19.2, "BEZIER"),
+            (258, 14.8, "LINEAR"),
         ]
         for f in range(261, FRAME_END + 1, 3):
             phase = (f - 258) / 24.0
-            e = 17.5 + 1.3 * math.sin(2.0 * math.pi * 2.4 * phase) + 0.75 * math.cos(2.0 * math.pi * 4.1 * phase)
-            c_light_kf.append((f, round(max(15.2, min(19.8, e)), 3), "LINEAR"))
+            e = 14.8 + 1.1 * math.sin(2.0 * math.pi * 2.4 * phase) + 0.65 * math.cos(2.0 * math.pi * 4.1 * phase)
+            c_light_kf.append((f, round(max(12.8, min(16.8, e)), 3), "LINEAR"))
         _keyframe_scalar_prop(l_st_c.data, l_st_c.data, "energy", c_light_kf)
 
     l_bn_c = bpy.data.objects.get("Light_Bench_Carbon")
@@ -1334,9 +1334,9 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (246, 0.0, "CONSTANT"),
-                (247, 2.0, "BEZIER"),
-                (258, 7.0, "CONSTANT"),
-                (FRAME_END, 7.0, "CONSTANT"),
+                (247, 1.8, "BEZIER"),
+                (258, 6.0, "CONSTANT"),
+                (FRAME_END, 6.0, "CONSTANT"),
             ],
         )
 
@@ -1349,6 +1349,8 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         h_x = STATIONS_BY_ID["hydrogen"].x
         h_vortex.location[0] = h_x
         h_vortex.location[1] = 0.0
+        # Slight 3D tilt reveals the hollow toroidal vortex ring in perspective instead of edge-on
+        h_vortex.rotation_euler = (math.radians(20.0), math.radians(-8.0), 0.0)
         _keyframe_scalar_prop(
             h_vortex,
             h_vortex,
@@ -1367,10 +1369,10 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
                 h_vortex,
                 "scale",
                 [
-                    (0, 0.42, "CONSTANT"),
-                    (401, 0.42, "BEZIER"),
-                    (405, 1.05, "BEZIER"),
-                    (413, 1.42, "CONSTANT"),
+                    (0, 0.45, "CONSTANT"),
+                    (401, 0.45, "BEZIER"),
+                    (405, 1.12, "BEZIER"),
+                    (413, 1.48, "CONSTANT"),
                 ],
                 index=axis,
             )
@@ -1380,8 +1382,8 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
         [
             (0, 0.0, "CONSTANT"),
             (400, 0.0, "CONSTANT"),
-            (401, 68.0, "BEZIER"),
-            (405, 145.0, "BEZIER"),
+            (401, 78.0, "BEZIER"),
+            (405, 165.0, "BEZIER"),
             (413, 0.0, "CONSTANT"),
             (FRAME_END, 0.0, "CONSTANT"),
         ],
@@ -1441,10 +1443,10 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (400, 0.0, "CONSTANT"),
-                (401, 3.0, "BEZIER"),
-                (405, 7.2, "BEZIER"),
-                (414, 4.8, "CONSTANT"),
-                (FRAME_END, 4.8, "CONSTANT"),
+                (401, 5.2, "BEZIER"),
+                (405, 11.5, "BEZIER"),
+                (414, 9.2, "CONSTANT"),
+                (FRAME_END, 9.2, "CONSTANT"),
             ],
         )
     l_bn_h = bpy.data.objects.get("Light_Bench_Hydrogen")
@@ -1456,9 +1458,9 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (401, 0.0, "CONSTANT"),
-                (405, 3.4, "BEZIER"),
-                (414, 3.2, "CONSTANT"),
-                (FRAME_END, 3.2, "CONSTANT"),
+                (405, 6.4, "BEZIER"),
+                (414, 6.2, "CONSTANT"),
+                (FRAME_END, 6.2, "CONSTANT"),
             ],
         )
 
@@ -1535,11 +1537,11 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (535, 0.0, "CONSTANT"),
-                (536, 9.0, "LINEAR"),
-                (540, 18.0, "LINEAR"),
-                (546, 22.0, "BEZIER"),
-                (552, 18.5, "CONSTANT"),
-                (FRAME_END, 18.5, "CONSTANT"),
+                (536, 7.5, "LINEAR"),
+                (540, 14.0, "LINEAR"),
+                (546, 17.0, "BEZIER"),
+                (552, 14.0, "CONSTANT"),
+                (FRAME_END, 14.0, "CONSTANT"),
             ],
         )
     l_bn_ne = bpy.data.objects.get("Light_Bench_Neon")
@@ -1551,9 +1553,9 @@ def apply_20shot_animation(scene: Any | None = None) -> dict[str, Any]:
             [
                 (0, 0.0, "CONSTANT"),
                 (537, 0.0, "CONSTANT"),
-                (540, 3.2, "BEZIER"),
-                (552, 7.8, "CONSTANT"),
-                (FRAME_END, 7.8, "CONSTANT"),
+                (540, 2.5, "BEZIER"),
+                (552, 5.8, "CONSTANT"),
+                (FRAME_END, 5.8, "CONSTANT"),
             ],
         )
 

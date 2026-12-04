@@ -160,12 +160,12 @@ VFX_EMISSION_DEFAULTS: dict[str, float] = {
     "Mat_VFX_Argon_Core": 680.0,
     "Mat_VFX_Argon_Halo": 350.0,
     "Mat_VFX_Argon_Arc": 0.0,
-    "Mat_VFX_Carbon_Cone": 620.0,
+    "Mat_VFX_Carbon_Cone": 185.0,
     "Mat_VFX_Carbon_Plume_Core": 320.0,
-    "Mat_VFX_Carbon_Plume_Outer": 95.0,
+    "Mat_VFX_Carbon_Plume_Outer": 48.0,
     "Mat_VFX_Hydrogen_Vortex": 0.0,
-    "Mat_VFX_Hydrogen_Inner": 210.0,
-    "Mat_VFX_Hydrogen_Plume": 128.0,
+    "Mat_VFX_Hydrogen_Inner": 265.0,
+    "Mat_VFX_Hydrogen_Plume": 195.0,
     "Mat_VFX_Neon_Core": 820.0,
     "Mat_VFX_Neon_Halo": 430.0,
     "Mat_VFX_Neon_Arc": 0.0,
@@ -262,26 +262,26 @@ STUDIO_LIGHT_SPECS: tuple[dict[str, Any], ...] = (
         "name": "Light_Bokeh_Rim_L",
         "type": "AREA",
         "shape": "RECTANGLE",
-        "size": 0.28,
-        "size_y": 0.20,
-        "location": (-1.08, 0.88, 0.22),
-        "target": (-0.93, 0.64, 0.14),
+        "size": 0.22,
+        "size_y": 0.22,
+        "location": (-0.98, 0.62, 0.50),
+        "target": (-0.92, 0.58, 0.22),
         "color": (1.00, 0.88, 0.72),
-        "energy": 2.8,
-        "spread_deg": 30.0,
+        "energy": 2.2,
+        "spread_deg": 26.0,
         "visible_glossy": True,
     },
     {
         "name": "Light_Bokeh_Rim_R",
         "type": "AREA",
         "shape": "RECTANGLE",
-        "size": 0.28,
-        "size_y": 0.20,
-        "location": (1.08, 0.88, 0.22),
-        "target": (0.93, 0.64, 0.14),
+        "size": 0.22,
+        "size_y": 0.22,
+        "location": (0.98, 0.62, 0.50),
+        "target": (0.92, 0.58, 0.22),
         "color": (0.86, 0.93, 1.00),
-        "energy": 2.8,
-        "spread_deg": 30.0,
+        "energy": 2.2,
+        "spread_deg": 26.0,
         "visible_glossy": True,
     },
 )
@@ -324,8 +324,8 @@ STATION_LIGHT_SPECS: dict[str, tuple[dict[str, Any], ...]] = {
         },
         {
             "name": "Light_Bench_Argon",
-            "location": (-0.54, -0.090, 0.140),
-            "radius": 0.060,
+            "location": (-0.54, -0.090, 0.130),
+            "radius": 0.055,
             "color": (0.24, 0.12, 1.00),
             "energy": 6.4,
         },
@@ -334,48 +334,48 @@ STATION_LIGHT_SPECS: dict[str, tuple[dict[str, Any], ...]] = {
         {
             "name": "Light_Station_Carbon",
             "location": (-0.18, -0.020, 0.330),
-            "radius": 0.045,
+            "radius": 0.042,
             "color": (1.00, 0.48, 0.07),
-            "energy": 17.5,
+            "energy": 14.8,
         },
         {
             "name": "Light_Bench_Carbon",
-            "location": (-0.18, -0.085, 0.140),
-            "radius": 0.060,
+            "location": (-0.18, -0.085, 0.125),
+            "radius": 0.052,
             "color": (1.00, 0.46, 0.06),
-            "energy": 7.0,
+            "energy": 6.0,
         },
     ),
     "hydrogen": (
         {
             "name": "Light_Station_Hydrogen",
-            "location": (0.18, -0.015, 0.300),
-            "radius": 0.030,
-            "color": (0.14, 0.44, 1.00),
-            "energy": 4.8,
+            "location": (0.18, -0.015, 0.295),
+            "radius": 0.032,
+            "color": (0.06, 0.36, 1.00),
+            "energy": 9.2,
         },
         {
             "name": "Light_Bench_Hydrogen",
-            "location": (0.18, -0.080, 0.130),
-            "radius": 0.055,
-            "color": (0.10, 0.38, 1.00),
-            "energy": 3.2,
+            "location": (0.18, -0.085, 0.125),
+            "radius": 0.052,
+            "color": (0.04, 0.30, 1.00),
+            "energy": 6.2,
         },
     ),
     "neon": (
         {
             "name": "Light_Station_Neon",
             "location": (0.54, -0.025, 0.295),
-            "radius": 0.035,
+            "radius": 0.034,
             "color": (1.00, 0.065, 0.015),
-            "energy": 18.5,
+            "energy": 14.0,
         },
         {
             "name": "Light_Bench_Neon",
-            "location": (0.54, -0.090, 0.140),
-            "radius": 0.060,
+            "location": (0.54, -0.090, 0.120),
+            "radius": 0.050,
             "color": (1.00, 0.048, 0.010),
-            "energy": 7.8,
+            "energy": 5.8,
         },
     ),
 }
@@ -1071,30 +1071,30 @@ def _build_carbon_cone_volume_material(emission_strength: float) -> Any:
     noise.inputs["Roughness"].default_value = 0.5
     nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
 
-    # Analytical conical reaction sheet: r_cone(z) = 0.80 * (1 - z)^0.72
+    # Analytical conical reaction sheet: r_cone(z) = 0.84 * (1 - z)^0.68
     one_m_z = _math(nt, "SUBTRACT", (-920, 20), clamp=True)
     one_m_z.inputs[0].default_value = 1.0
     nt.links.new(z_norm, one_m_z.inputs[1])
 
     cone_pow = _math(nt, "POWER", (-740, 20), clamp=True)
-    cone_pow.inputs[1].default_value = 0.72
+    cone_pow.inputs[1].default_value = 0.68
     nt.links.new(one_m_z.outputs["Value"], cone_pow.inputs[0])
 
     r_cone = _math(nt, "MULTIPLY", (-560, 20))
-    r_cone.inputs[1].default_value = 0.80
+    r_cone.inputs[1].default_value = 0.84
     nt.links.new(cone_pow.outputs["Value"], r_cone.inputs[0])
 
-    # Crisp luminous C2 reaction wall around r_cone: smooth falloff over thickness 0.28
+    # Lush luminous C2 reaction wall around r_cone: smooth falloff over thickness 0.36
     dr = _math(nt, "SUBTRACT", (-400, 140))
     nt.links.new(r_norm, dr.inputs[0])
     nt.links.new(r_cone.outputs["Value"], dr.inputs[1])
     abs_dr = _math(nt, "ABSOLUTE", (-240, 140))
     nt.links.new(dr.outputs["Value"], abs_dr.inputs[0])
-    shell_mr = _map_range(nt, 0.0, 0.28, 1.0, 0.0, (-80, 140), smooth=True)
+    shell_mr = _map_range(nt, 0.0, 0.36, 1.0, 0.0, (-80, 140), smooth=True)
     nt.links.new(abs_dr.outputs["Value"], shell_mr.inputs["Value"])
 
-    # Luminous cyan interior fill inside cone
-    inner_mr = _map_range(nt, 0.0, 0.80, 0.48, 0.0, (-80, -40), smooth=True)
+    # Vivid translucent cyan interior fill inside cone (calibrated to stay saturated under AgX!)
+    inner_mr = _map_range(nt, 0.0, 0.84, 0.72, 0.0, (-80, -40), smooth=True)
     nt.links.new(r_norm, inner_mr.inputs["Value"])
     cone_rad = _math(nt, "MAXIMUM", (40, 60), clamp=True)
     nt.links.new(shell_mr.outputs["Result"], cone_rad.inputs[0])
@@ -1103,9 +1103,9 @@ def _build_carbon_cone_volume_material(emission_strength: float) -> Any:
     # Soft boundary fade so zero mesh walls are ever visible
     outer_cut = _map_range(nt, 0.84, 0.99, 1.0, 0.0, (-240, 300), smooth=True)
     nt.links.new(r_norm, outer_cut.inputs["Value"])
-    bot_fade = _map_range(nt, 0.01, 0.12, 0.0, 1.0, (-400, -140), smooth=True)
+    bot_fade = _map_range(nt, 0.01, 0.10, 0.0, 1.0, (-400, -140), smooth=True)
     nt.links.new(z_norm, bot_fade.inputs["Value"])
-    top_fade = _map_range(nt, 0.84, 0.99, 1.0, 0.0, (-400, -260), smooth=True)
+    top_fade = _map_range(nt, 0.82, 0.99, 1.0, 0.0, (-400, -260), smooth=True)
     nt.links.new(z_norm, top_fade.inputs["Value"])
 
     z_env = _math(nt, "MULTIPLY", (-200, -200), clamp=True)
@@ -1113,8 +1113,8 @@ def _build_carbon_cone_volume_material(emission_strength: float) -> Any:
     nt.links.new(top_fade.outputs["Result"], z_env.inputs[1])
 
     shimmer = _math(nt, "MULTIPLY_ADD", (-680, -260))
-    shimmer.inputs[1].default_value = 0.18
-    shimmer.inputs[2].default_value = 0.90
+    shimmer.inputs[1].default_value = 0.16
+    shimmer.inputs[2].default_value = 0.92
     nt.links.new(_sock_out(noise, "Factor", "Fac"), shimmer.inputs[0])
 
     # Combine radial * outer_cut * z_env * shimmer
@@ -1129,13 +1129,13 @@ def _build_carbon_cone_volume_material(emission_strength: float) -> Any:
     nt.links.new(c2.outputs["Value"], c3.inputs[1])
     nt.links.new(c3.outputs["Value"], em_gain.inputs[0])
 
-    # Electric cyan-turquoise C2 Swan band color ramp (473/516 nm)
+    # Electric cyan-turquoise C2 Swan band color ramp (473/516 nm — strictly zero red so AgX preserves pure cyan!)
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.location = (120, -320)
     ramp.color_ramp.elements[0].position = 0.0
-    ramp.color_ramp.elements[0].color = (0.00, 0.80, 1.00, 1.0)
+    ramp.color_ramp.elements[0].color = (0.00, 0.78, 1.00, 1.0)
     ramp.color_ramp.elements[1].position = 1.0
-    ramp.color_ramp.elements[1].color = (0.03, 1.00, 0.96, 1.0)
+    ramp.color_ramp.elements[1].color = (0.00, 0.96, 0.94, 1.0)
     nt.links.new(c3.outputs["Value"], ramp.inputs["Fac"])
     nt.links.new(ramp.outputs["Color"], vol.inputs["Emission Color"])
     return mat
@@ -1243,7 +1243,7 @@ def _build_carbon_plume_core_volume_material(emission_strength: float) -> Any:
     nt.links.new(r_ratio.outputs["Value"], rad_flame.inputs["Value"])
 
     # Strict bounding safety fade on unwarped r_norm so flame NEVER touches bounding cylinder walls
-    safe_r = _map_range(nt, 0.78, 0.98, 1.0, 0.0, (-200, 320), smooth=True)
+    safe_r = _map_range(nt, 0.72, 0.96, 1.0, 0.0, (-200, 320), smooth=True)
     nt.links.new(r_norm, safe_r.inputs["Value"])
 
     # Aggressive turbulent filament carving (0.60 * macro + 0.40 * fine -> torn flickering tongues, ZERO bowling pin!)
@@ -1266,8 +1266,8 @@ def _build_carbon_plume_core_volume_material(emission_strength: float) -> Any:
     nt.links.new(f_rad.outputs["Value"], f_core.inputs[0])
     nt.links.new(turb_mr.outputs["Result"], f_core.inputs[1])
 
-    # Luminous flame emission envelope (ignites softly above cyan cone, tapers organically to flickering tips by z=0.86)
-    z_bot = _map_range(nt, 0.02, 0.14, 0.0, 1.0, (-520, -480), smooth=True)
+    # Luminous flame emission envelope: rises cleanly off the cyan cone shoulders (z_bot 0.06..0.22) so cyan stays vivid!
+    z_bot = _map_range(nt, 0.06, 0.22, 0.0, 1.0, (-520, -480), smooth=True)
     nt.links.new(z_norm, z_bot.inputs["Value"])
     z_em_top = _map_range(nt, 0.56, 0.86, 1.0, 0.0, (-520, -600), smooth=True)
     nt.links.new(z_norm, z_em_top.inputs["Value"])
@@ -1327,12 +1327,12 @@ def _build_carbon_plume_core_volume_material(emission_strength: float) -> Any:
 
 
 def _build_carbon_smoke_tip_volume_material(emission_strength: float) -> Any:
-    """Build coaxial outer Carbon ember-wisp & drifting blue-gray carbonaceous smoke sleeve (full Z [0,1])."""
+    """Build coaxial outer Carbon ember-wisp & drifting blue-gray carbonaceous smoke sleeve (ZERO shell edge!)."""
     mat, nt, vol, em_gain, den_gain = _new_volume_vfx_material(
         "Mat_VFX_Carbon_Plume_Outer",
         emission_strength=emission_strength,
         emission_rgb_default=VFX_LINEAR_RGB_DEFAULTS["Mat_VFX_Carbon_Plume_Outer"],
-        density_default=5.8,
+        density_default=4.6,
         volume_color=(0.44, 0.50, 0.62, 1.0),
         anisotropy=0.42,
     )
@@ -1348,38 +1348,53 @@ def _build_carbon_smoke_tip_volume_material(emission_strength: float) -> Any:
     noise.name = "Noise4D"
     noise.noise_dimensions = "4D"
     noise.location = (-1060, -240)
-    noise.inputs["Scale"].default_value = 3.6
+    noise.inputs["Scale"].default_value = 3.8
     noise.inputs["Detail"].default_value = 5.0
     noise.inputs["Roughness"].default_value = 0.64
-    noise.inputs["Distortion"].default_value = 1.25
+    noise.inputs["Distortion"].default_value = 1.35
     nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
 
-    # Smooth outer radial attenuation so outer sleeve edge is 100% invisible
-    rad_mr = _map_range(nt, 0.45, 0.96, 1.0, 0.0, (-640, 180), smooth=True)
-    nt.links.new(r_norm, rad_mr.inputs["Value"])
-    turb_mr = _map_range(nt, 0.36, 0.84, 0.0, 1.0, (-760, -240), smooth=True)
+    # Tapered conical radial envelope with smooth cubic falloff reaching strict 0.0 well inside outer wall (ZERO parenthesis edges!)
+    taper_out = _map_range(nt, 0.16, 0.92, 0.86, 0.34, (-920, 260), smooth=True)
+    nt.links.new(z_norm, taper_out.inputs["Value"])
+    r_scaled = _math(nt, "DIVIDE", (-760, 220))
+    nt.links.new(r_norm, r_scaled.inputs[0])
+    nt.links.new(taper_out.outputs["Result"], r_scaled.inputs[1])
+    rad_mr = _map_range(nt, 0.0, 0.96, 1.0, 0.0, (-600, 220), smooth=True)
+    nt.links.new(r_scaled.outputs["Value"], rad_mr.inputs["Value"])
+    rad_pow = _math(nt, "POWER", (-460, 220), clamp=True)
+    rad_pow.inputs[1].default_value = 2.4
+    nt.links.new(rad_mr.outputs["Result"], rad_pow.inputs[0])
+
+    safe_wall = _map_range(nt, 0.72, 0.92, 1.0, 0.0, (-600, 360), smooth=True)
+    nt.links.new(r_norm, safe_wall.inputs["Value"])
+    rad_clean = _math(nt, "MULTIPLY", (-320, 260), clamp=True)
+    nt.links.new(rad_pow.outputs["Value"], rad_clean.inputs[0])
+    nt.links.new(safe_wall.outputs["Result"], rad_clean.inputs[1])
+
+    turb_mr = _map_range(nt, 0.42, 0.86, 0.0, 1.0, (-760, -240), smooth=True)
     nt.links.new(_sock_out(noise, "Factor", "Fac"), turb_mr.inputs["Value"])
 
-    base_wisp = _math(nt, "MULTIPLY", (-420, 40), clamp=True)
-    nt.links.new(rad_mr.outputs["Result"], base_wisp.inputs[0])
+    base_wisp = _math(nt, "MULTIPLY", (-200, 40), clamp=True)
+    nt.links.new(rad_clean.outputs["Value"], base_wisp.inputs[0])
     nt.links.new(turb_mr.outputs["Result"], base_wisp.inputs[1])
 
-    # Mid-height subtle outer amber ember halo wisps (z in [0.14, 0.72])
-    ember_bot = _map_range(nt, 0.14, 0.28, 0.0, 1.0, (-640, -40), smooth=True)
+    # Mid-height subtle outer amber ember halo wisps (z in [0.16, 0.72])
+    ember_bot = _map_range(nt, 0.16, 0.30, 0.0, 1.0, (-640, -40), smooth=True)
     nt.links.new(z_norm, ember_bot.inputs["Value"])
-    ember_top = _map_range(nt, 0.48, 0.74, 1.0, 0.0, (-640, -140), smooth=True)
+    ember_top = _map_range(nt, 0.46, 0.72, 1.0, 0.0, (-640, -140), smooth=True)
     nt.links.new(z_norm, ember_top.inputs["Value"])
     ember_z = _math(nt, "MULTIPLY", (-420, -100), clamp=True)
     nt.links.new(ember_bot.outputs["Result"], ember_z.inputs[0])
     nt.links.new(ember_top.outputs["Result"], ember_z.inputs[1])
 
-    ember_mask = _math(nt, "MULTIPLY", (-120, -100), clamp=True)
+    ember_mask = _math(nt, "MULTIPLY", (-80, -100), clamp=True)
     nt.links.new(base_wisp.outputs["Value"], ember_mask.inputs[0])
     nt.links.new(ember_z.outputs["Value"], ember_mask.inputs[1])
     nt.links.new(ember_mask.outputs["Value"], em_gain.inputs[0])
 
-    # Upper drifting curling blue-gray smoke trail (z in [0.50, 0.98])
-    smoke_lo = _map_range(nt, 0.46, 0.66, 0.0, 1.0, (-640, -380), smooth=True)
+    # Upper drifting curling blue-gray smoke trail (z in [0.48, 0.98])
+    smoke_lo = _map_range(nt, 0.48, 0.66, 0.0, 1.0, (-640, -380), smooth=True)
     nt.links.new(z_norm, smoke_lo.inputs["Value"])
     smoke_hi = _map_range(nt, 0.78, 0.98, 1.0, 0.0, (-640, -500), smooth=True)
     nt.links.new(z_norm, smoke_hi.inputs["Value"])
@@ -1387,7 +1402,7 @@ def _build_carbon_smoke_tip_volume_material(emission_strength: float) -> Any:
     nt.links.new(smoke_lo.outputs["Result"], smoke_z.inputs[0])
     nt.links.new(smoke_hi.outputs["Result"], smoke_z.inputs[1])
 
-    smoke_mask = _math(nt, "MULTIPLY", (-120, 140), clamp=True)
+    smoke_mask = _math(nt, "MULTIPLY", (-80, 140), clamp=True)
     nt.links.new(base_wisp.outputs["Value"], smoke_mask.inputs[0])
     nt.links.new(smoke_z.outputs["Value"], smoke_mask.inputs[1])
     nt.links.new(smoke_mask.outputs["Value"], den_gain.inputs[0])
@@ -1401,7 +1416,7 @@ def _build_carbon_smoke_tip_volume_material(emission_strength: float) -> Any:
 
 
 def _build_hydrogen_vortex_volume_material(emission_strength: float) -> Any:
-    """Build volumetric 3D hollow toroidal starting vortex ring + delicate pinch stem (S13 f401..f413)."""
+    """Build volumetric 3D puffy billowing toroidal starting vortex ring + delicate pinch stem (S13 f401..f413)."""
     mat, nt, vol, em_gain, den_gain = _new_volume_vfx_material(
         "Mat_VFX_Hydrogen_Vortex",
         emission_strength=emission_strength,
@@ -1421,28 +1436,28 @@ def _build_hydrogen_vortex_volume_material(emission_strength: float) -> Any:
     noise.name = "Noise4D"
     noise.noise_dimensions = "4D"
     noise.location = (-1080, -280)
-    noise.inputs["Scale"].default_value = 4.6
-    noise.inputs["Detail"].default_value = 4.5
-    noise.inputs["Roughness"].default_value = 0.58
-    noise.inputs["Distortion"].default_value = 1.55
+    noise.inputs["Scale"].default_value = 4.2
+    noise.inputs["Detail"].default_value = 5.0
+    noise.inputs["Roughness"].default_value = 0.62
+    noise.inputs["Distortion"].default_value = 2.05
     nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
 
-    # Hollow toroidal vortex ring SDF in Generated coords:
-    # R_major = 0.56 (clearly hollow center!), r_minor = 0.25
+    # Puffy 3D hollow toroidal vortex ring SDF in Generated coords:
+    # R_major = 0.48, r_minor = 0.36, vertical scale = 0.92 (airy billowing smoke-ring, NEVER a flat disc!)
     zeta = _math(nt, "MULTIPLY_ADD", (-1040, 40))
     zeta.inputs[1].default_value = 2.0
     zeta.inputs[2].default_value = -1.0
     nt.links.new(z_norm, zeta.inputs[0])
 
     z_ring = _math(nt, "SUBTRACT", (-840, 40))
-    z_ring.inputs[1].default_value = 0.16
+    z_ring.inputs[1].default_value = 0.12
     nt.links.new(zeta.outputs["Value"], z_ring.inputs[0])
     z_ring_s = _math(nt, "MULTIPLY", (-680, 40))
-    z_ring_s.inputs[1].default_value = 1.25
+    z_ring_s.inputs[1].default_value = 0.92
     nt.links.new(z_ring.outputs["Value"], z_ring_s.inputs[0])
 
     dr_ring = _math(nt, "SUBTRACT", (-840, 180))
-    dr_ring.inputs[1].default_value = 0.56
+    dr_ring.inputs[1].default_value = 0.48
     nt.links.new(r_norm, dr_ring.inputs[0])
 
     dr2 = _math(nt, "MULTIPLY", (-520, 180))
@@ -1458,15 +1473,15 @@ def _build_hydrogen_vortex_volume_material(emission_strength: float) -> Any:
     d_torus = _math(nt, "SQRT", (-220, 120))
     nt.links.new(dt2.outputs["Value"], d_torus.inputs[0])
 
-    ring_field = _map_range(nt, 0.0, 0.26, 1.0, 0.0, (-60, 120), smooth=True)
+    ring_field = _map_range(nt, 0.0, 0.36, 1.0, 0.0, (-60, 120), smooth=True)
     nt.links.new(d_torus.outputs["Value"], ring_field.inputs["Value"])
 
-    # Delicate slender rising stem beneath hollow ring (r < 0.20, z < 0.55)
-    stem_r = _map_range(nt, 0.0, 0.20, 0.42, 0.0, (-360, -80), smooth=True)
+    # Delicate slender rising stem beneath hollow ring (r < 0.22, z < 0.56)
+    stem_r = _map_range(nt, 0.0, 0.22, 0.40, 0.0, (-360, -80), smooth=True)
     nt.links.new(r_norm, stem_r.inputs["Value"])
     stem_z_lo = _map_range(nt, 0.04, 0.22, 0.0, 1.0, (-540, -160), smooth=True)
     nt.links.new(z_norm, stem_z_lo.inputs["Value"])
-    stem_z_hi = _map_range(nt, 0.40, 0.62, 1.0, 0.0, (-540, -280), smooth=True)
+    stem_z_hi = _map_range(nt, 0.42, 0.64, 1.0, 0.0, (-540, -280), smooth=True)
     nt.links.new(z_norm, stem_z_hi.inputs["Value"])
     stem_z = _math(nt, "MULTIPLY", (-360, -220), clamp=True)
     nt.links.new(stem_z_lo.outputs["Result"], stem_z.inputs[0])
@@ -1480,7 +1495,7 @@ def _build_hydrogen_vortex_volume_material(emission_strength: float) -> Any:
     nt.links.new(stem_field.outputs["Value"], vortex_shape.inputs[1])
 
     # Strong wispy 4D turbulent curl modulation so ring looks airy and organic (never a smooth solid donut)
-    turb_mr = _map_range(nt, 0.28, 0.82, 0.08, 1.0, (-800, -280), smooth=True)
+    turb_mr = _map_range(nt, 0.26, 0.84, 0.05, 1.0, (-800, -280), smooth=True)
     nt.links.new(_sock_out(noise, "Factor", "Fac"), turb_mr.inputs["Value"])
 
     final_v = _math(nt, "MULTIPLY", (80, -40), clamp=True)
@@ -1494,9 +1509,9 @@ def _build_hydrogen_vortex_volume_material(emission_strength: float) -> Any:
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.location = (140, -320)
     ramp.color_ramp.elements[0].position = 0.0
-    ramp.color_ramp.elements[0].color = (0.08, 0.30, 1.00, 1.0)
+    ramp.color_ramp.elements[0].color = (0.06, 0.30, 1.00, 1.0)
     ramp.color_ramp.elements[1].position = 1.0
-    ramp.color_ramp.elements[1].color = (0.34, 0.68, 1.00, 1.0)
+    ramp.color_ramp.elements[1].color = (0.34, 0.70, 1.00, 1.0)
     nt.links.new(final_v.outputs["Value"], ramp.inputs["Fac"])
     nt.links.new(ramp.outputs["Color"], vol.inputs["Emission Color"])
     return mat
@@ -1536,29 +1551,34 @@ def _build_hydrogen_flame_volume_material(
     nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
 
     if is_inner:
-        # Delicate laminar electric-blue inner premix cone dissolving smoothly at top into outer plume
+        # Soft diffuse laminar sapphire-blue inner premix cone (ZERO hard boundary line!)
         one_m_z = _math(nt, "SUBTRACT", (-880, 40), clamp=True)
         one_m_z.inputs[0].default_value = 1.0
         nt.links.new(z_norm, one_m_z.inputs[1])
         r_cone = _math(nt, "MULTIPLY", (-700, 40))
-        r_cone.inputs[1].default_value = 0.74
+        r_cone.inputs[1].default_value = 0.72
         nt.links.new(one_m_z.outputs["Value"], r_cone.inputs[0])
         dr = _math(nt, "SUBTRACT", (-520, 140))
         nt.links.new(r_norm, dr.inputs[0])
         nt.links.new(r_cone.outputs["Value"], dr.inputs[1])
         abs_dr = _math(nt, "ABSOLUTE", (-360, 140))
         nt.links.new(dr.outputs["Value"], abs_dr.inputs[0])
-        rad_mr = _map_range(nt, 0.0, 0.30, 1.0, 0.0, (-180, 140), smooth=True)
+        rad_mr = _map_range(nt, 0.0, 0.44, 0.85, 0.0, (-180, 140), smooth=True)
         nt.links.new(abs_dr.outputs["Value"], rad_mr.inputs["Value"])
-        inner_fill = _map_range(nt, 0.0, 0.72, 0.42, 0.0, (-180, -20), smooth=True)
+        inner_fill = _map_range(nt, 0.0, 0.78, 0.72, 0.0, (-180, -20), smooth=True)
         nt.links.new(r_norm, inner_fill.inputs["Value"])
         rad_core = _math(nt, "MAXIMUM", (-20, 60), clamp=True)
         nt.links.new(rad_mr.outputs["Result"], rad_core.inputs[0])
         nt.links.new(inner_fill.outputs["Result"], rad_core.inputs[1])
-        rad_out = rad_core.outputs["Value"]
+        outer_soft = _map_range(nt, 0.74, 0.98, 1.0, 0.0, (-180, 260), smooth=True)
+        nt.links.new(r_norm, outer_soft.inputs["Value"])
+        rad_blend = _math(nt, "MULTIPLY", (40, 120), clamp=True)
+        nt.links.new(rad_core.outputs["Value"], rad_blend.inputs[0])
+        nt.links.new(outer_soft.outputs["Result"], rad_blend.inputs[1])
+        rad_out = rad_blend.outputs["Value"]
     else:
         # Ethereal tapered slender sapphire-cobalt plume spanning full height (ZERO mid-gap!)
-        taper_h = _map_range(nt, 0.25, 0.96, 0.88, 0.16, (-620, 260), smooth=True)
+        taper_h = _map_range(nt, 0.25, 0.96, 0.90, 0.16, (-620, 260), smooth=True)
         nt.links.new(z_norm, taper_h.inputs["Value"])
         r_div = _math(nt, "DIVIDE", (-420, 200))
         nt.links.new(r_norm, r_div.inputs[0])
@@ -1566,7 +1586,7 @@ def _build_hydrogen_flame_volume_material(
         rad_mr = _map_range(nt, 0.0, 1.0, 1.0, 0.0, (-260, 180), smooth=True)
         nt.links.new(r_div.outputs["Value"], rad_mr.inputs["Value"])
         rad_pow = _math(nt, "POWER", (-100, 180), clamp=True)
-        rad_pow.inputs[1].default_value = 1.65
+        rad_pow.inputs[1].default_value = 1.35
         nt.links.new(rad_mr.outputs["Result"], rad_pow.inputs[0])
         rad_out = rad_pow.outputs["Value"]
 
@@ -1578,7 +1598,7 @@ def _build_hydrogen_flame_volume_material(
     nt.links.new(bot_fade.outputs["Result"], z_env.inputs[0])
     nt.links.new(top_fade.outputs["Result"], z_env.inputs[1])
 
-    shimmer = _map_range(nt, 0.20, 0.85, 0.45 if not is_inner else 0.76, 1.0, (-740, -240), smooth=True)
+    shimmer = _map_range(nt, 0.20, 0.85, 0.48 if not is_inner else 0.78, 1.0, (-740, -240), smooth=True)
     nt.links.new(_sock_out(noise, "Factor", "Fac"), shimmer.inputs["Value"])
 
     h1 = _math(nt, "MULTIPLY", (-80, -140), clamp=True)
@@ -1597,15 +1617,15 @@ def _build_hydrogen_flame_volume_material(
     ramp.location = (140, -320)
     if is_inner:
         ramp.color_ramp.elements[0].position = 0.0
-        ramp.color_ramp.elements[0].color = (0.14, 0.46, 1.00, 1.0)
+        ramp.color_ramp.elements[0].color = (0.10, 0.44, 1.00, 1.0)
         ramp.color_ramp.elements[1].position = 1.0
-        ramp.color_ramp.elements[1].color = (0.40, 0.76, 1.00, 1.0)
+        ramp.color_ramp.elements[1].color = (0.34, 0.74, 1.00, 1.0)
     else:
         # Strictly R < G < B pure electric sapphire-cobalt chemiluminescence (ZERO orange/yellow!)
         ramp.color_ramp.elements[0].position = 0.0
-        ramp.color_ramp.elements[0].color = (0.05, 0.28, 1.00, 1.0)
+        ramp.color_ramp.elements[0].color = (0.04, 0.26, 1.00, 1.0)
         ramp.color_ramp.elements[1].position = 1.0
-        ramp.color_ramp.elements[1].color = (0.24, 0.60, 1.00, 1.0)
+        ramp.color_ramp.elements[1].color = (0.20, 0.58, 1.00, 1.0)
     nt.links.new(h_field.outputs["Value"], ramp.inputs["Fac"])
     nt.links.new(ramp.outputs["Color"], vol.inputs["Emission Color"])
     return mat
@@ -1976,7 +1996,7 @@ def set_vfx_material_emission(mat: Any, strength: float) -> None:
             else:
                 default_den = {
                     "Mat_VFX_Carbon_Plume_Core": 4.2,
-                    "Mat_VFX_Carbon_Plume_Outer": 5.8,
+                    "Mat_VFX_Carbon_Plume_Outer": 4.6,
                     "Mat_VFX_Hydrogen_Vortex": 0.35,
                     "Mat_VFX_Hydrogen_Plume": 0.05,
                 }.get(mat.name, 0.0)
@@ -2428,8 +2448,8 @@ def _build_carbon_flame_cone(
     uv_layer = bm.loops.layers.uv.new("UVMap")
     segs = 36
     n_rings = 16
-    z_lo, z_hi = -0.0015, 0.0720
-    r_base, r_tip = 0.0136, 0.0032
+    z_lo, z_hi = -0.0015, 0.0780
+    r_base, r_tip = 0.0156, 0.0036
 
     rings: list[list[tuple[float, float, float]]] = []
     v_coords: list[float] = []
@@ -2524,15 +2544,15 @@ def _build_hydrogen_flame_vortex(
     collection: Any,
     vortex_mat: Any,
 ) -> Any:
-    """Build single watertight oblate spheroid bounding volume for S13 toroidal starting vortex."""
+    """Build single watertight puffy spheroid bounding volume for S13 toroidal starting vortex."""
     import bmesh
 
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
     segs = 32
     n_rings = 18
-    r_xy = 0.0340
-    r_z = 0.0260
+    r_xy = 0.0360
+    r_z = 0.0340
 
     rings: list[list[tuple[float, float, float]]] = []
     v_coords: list[float] = []
@@ -2569,7 +2589,7 @@ def _build_hydrogen_flame_plume(
 ) -> Any:
     """Build seamless zero-gap slender Hydrogen flame: solid inner cone inside hollow-bottomed outer teardrop.
 
-    Outer bounding diameter is ``0.0344 m << 0.106 m`` (Carbon), preserving realistic H2 slenderness
+    Outer bounding diameter is ``0.0416 m << 0.106 m`` (Carbon), preserving realistic H2 slenderness
     with strictly disjoint coaxial clearance (``BVHTree.overlap == 0``) and ZERO horizontal pinch gap.
     """
     import bmesh
@@ -2579,11 +2599,11 @@ def _build_hydrogen_flame_plume(
     segs = 32
 
     def _inner_r(t_in: float) -> float:
-        return 0.0086 * ((1.0 - t_in) ** 0.72) + 0.0015 * t_in
+        return 0.0092 * ((1.0 - t_in) ** 0.72) + 0.0016 * t_in
 
-    # Sub-volume 0 (Mat_VFX_Hydrogen_Inner): watertight slender premix cone Z in [-0.001, +0.050]
+    # Sub-volume 0 (Mat_VFX_Hydrogen_Inner): watertight slender premix cone Z in [-0.001, +0.052]
     z_in_lo = -0.0010
-    z_in_hi = 0.0500
+    z_in_hi = 0.0520
     inner_rings: list[list[tuple[float, float, float]]] = []
     inner_vs: list[float] = []
     for ri in range(14):
@@ -2600,14 +2620,14 @@ def _build_hydrogen_flame_plume(
     _add_uv_lathe_shell(bm, uv_layer, inner_rings, inner_vs, mat_idx=0, cap_bottom=True, cap_top=True)
 
     # Sub-volume 1 (Mat_VFX_Hydrogen_Plume): watertight hollow-bottomed teardrop spanning FULL height [-0.001, target_height]!
-    # Meridian goes: cavity apex (z=0.0512) -> down inner cavity wall (+0.5 mm clearance around Sub-volume 0)
+    # Meridian goes: cavity apex (z=0.0532) -> down inner cavity wall (+0.5 mm clearance around Sub-volume 0)
     # -> bottom rim (z=-0.001) -> up outer slender teardrop wall to tip (z=target_height).
     outer_rings: list[list[tuple[float, float, float]]] = []
     outer_vs: list[float] = []
     z_span = max(target_height - z_in_lo, 1e-6)
 
     # 1) Cavity roof apex & inner conical cavity wall descending to z = -0.001
-    cav_pts: list[tuple[float, float]] = [(0.0015, z_in_hi + 0.0012)]
+    cav_pts: list[tuple[float, float]] = [(0.0016, z_in_hi + 0.0012)]
     for ri in range(8, -1, -1):
         t = ri / 8.0
         z = z_in_lo + (z_in_hi - z_in_lo) * t
@@ -2631,7 +2651,7 @@ def _build_hydrogen_flame_plume(
         t = ri / float(n_out - 1)
         z = z_in_lo + z_span * t
         beta_val = ((max(t, 1e-6) ** a_exp) * (max(1.0 - t, 1e-6) ** b_exp)) / beta_peak
-        r = max(_inner_r(0.0) + 0.0008 if ri == 0 else 0.0016, 0.0095 * ((1.0 - t) ** 2.4) + 0.0172 * beta_val + 0.0016 * (t ** 2))
+        r = max(_inner_r(0.0) + 0.0008 if ri == 0 else 0.0018, 0.0105 * ((1.0 - t) ** 2.4) + 0.0208 * beta_val + 0.0018 * (t ** 2))
         outer_rings.append(
             [
                 (r * math.cos(2.0 * math.pi * s / segs), r * math.sin(2.0 * math.pi * s / segs), z)
