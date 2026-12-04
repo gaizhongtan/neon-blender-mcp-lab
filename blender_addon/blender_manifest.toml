@@ -1,0 +1,19 @@
+schema_version = "1.0.0"
+
+id = "neon_blender_mcp_bridge"
+version = "1.0.0"
+name = "Neon Blender MCP Bridge"
+tagline = "Dual-mode loopback TCP bridge extension for Neon Blender MCP Lab"
+maintainer = "neon-blender-mcp-lab"
+type = "add-on"
+blender_version_min = "5.1.0"
+
+license = [
+  "SPDX:GPL-3.0-or-later",
+]
+
+tags = ["Development"]
+
+[permissions]
+network = "Loopback TCP bridge for local MCP client communication"
+files = "Reads and writes scene exports and renders under artifacts"

@@ -1,0 +1,50 @@
+# Python / uv
+.venv/
+uv.lock
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Node / Web Workbench (M5)
+node_modules/
+web/node_modules/
+web/dist/
+web/.vite/
+.pnpm-store/
+
+# Teamwork / local agent scratch state
+.agents/
+
+# Secrets & local runtime state
+.env
+.env.*
+!.env.example
+*.token
+.blender_mcp_token
+
+# Blender backups & temporary/raw render dumps (keep curated artifacts/ deliverables!)
+*.blend1
+*.blend2
+*.blend@
+artifacts/frames/
+artifacts/tmp/
+artifacts/previews/
+artifacts/renders/tmp_*
+artifacts/test_*
+tmp/
+*.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

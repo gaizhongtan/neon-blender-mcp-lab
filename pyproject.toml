@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=75.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "neon-blender-mcp-lab"
+version = "0.1.0"
+description = "Blender 5.2 LTS MCP Server, Gemini Elements 3D Lab Bench, and Interactive 3D Web Workbench"
+requires-python = ">=3.12"
+dependencies = [
+    "mcp>=2.0,<3",
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.31.1",
+    "pydantic>=2.12.0",
+    "pillow>=11.0.0",
+    "numpy>=2.0.0",
+    "av>=14.0.0",
+    "httpx>=0.27.0,<1.0.0",
+    "websockets>=13.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4.0",
+    "pytest-asyncio>=1.0.0",
+    "anyio>=4.9.0",
+]
+
+[project.scripts]
+neon-blender-mcp = "mcp_server.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["mcp_server*", "blender_addon*", "scene_builder*", "workbench_api*"]
+
+[tool.setuptools.package-data]
+blender_addon = ["blender_manifest.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra"
