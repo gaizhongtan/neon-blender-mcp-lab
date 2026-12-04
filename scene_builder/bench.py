@@ -440,18 +440,18 @@ def _build_wall_panels(collection: Any, mat_wall: Any) -> Any:
 
     b = BENCH_SPEC
     bm = bmesh.new()
-    # Solid dark backing behind vertical reveals
+    # Solid dark backing behind deep architectural vertical reveals (0.026 m reveal depth)
     _add_box_bmesh(
         bm,
         -b.wall_x_half,
         b.wall_x_half,
-        b.wall_y_front + 0.016,
+        b.wall_y_front + 0.026,
         b.wall_y_back,
         b.wall_z_min,
         b.wall_z_max,
         mat_idx=0,
     )
-    # 24 vertical architectural slats with 0.006 m recessed shadow reveals
+    # 24 vertical architectural slats with 0.010 m recessed shadow reveals
     half_w = b.wall_slat_width * 0.5
     start_x = -0.5 * (b.wall_panel_count - 1) * b.wall_slat_pitch
     for i in range(b.wall_panel_count):
@@ -461,7 +461,7 @@ def _build_wall_panels(collection: Any, mat_wall: Any) -> Any:
             cx - half_w,
             cx + half_w,
             b.wall_y_front,
-            b.wall_y_front + 0.017,
+            b.wall_y_front + 0.027,
             b.wall_z_min,
             b.wall_z_max,
             mat_idx=0,
@@ -519,41 +519,44 @@ def _build_bokeh_glassware(collection: Any, materials: dict[str, Any]) -> list[s
             mats = [materials["Mat_Glass_Amber"], materials["Mat_Bakelite_Black"]]
         elif prop.kind == "red_stopper_bottle":
             r = prop.radius
+            h_body = prop.height - 0.075
             body_prof = [
                 (r * 0.88, 0.000),
                 (r, 0.006),
-                (r, 0.220),
-                (r * 0.84, 0.236),
-                (0.0150, 0.252),
-                (0.0150, 0.268),
-                (0.0168, 0.270),
-                (0.0140, 0.270),
+                (r, h_body),
+                (r * 0.84, h_body + 0.016),
+                (0.0150, h_body + 0.032),
+                (0.0150, h_body + 0.048),
+                (0.0168, h_body + 0.050),
+                (0.0140, h_body + 0.050),
             ]
             _add_lathe_profile(bm, body_prof, segments=32, mat_idx=0)
             # Prominent crimson-red laboratory stopper
             stop_prof = [
-                (0.0125, 0.260),
-                (0.0148, 0.270),
-                (0.0188, 0.280),
-                (0.0190, 0.292),
+                (0.0125, h_body + 0.040),
+                (0.0148, h_body + 0.050),
+                (0.0188, h_body + 0.060),
+                (0.0190, h_body + 0.070),
                 (0.0155, prop.height),
             ]
             _add_lathe_profile(bm, stop_prof, segments=28, mat_idx=1)
             mats = [materials["Mat_Borosilicate_Glass"], materials["Mat_Bokeh_Red_Stopper"]]
         else:  # erlenmeyer (genuine watertight double-walled borosilicate flask)
             r = prop.radius
+            h_neck_bot = prop.height * 0.72
+            h_neck_top = prop.height - 0.009
             flask_prof = [
                 (r * 0.82, 0.000),
                 (r * 0.96, 0.005),
                 (r, 0.014),
-                (r * 0.96, 0.024),
-                (0.0175, 0.155),
-                (0.0170, 0.206),
-                (0.0205, 0.211),
-                (0.0195, prop.height),
-                (0.0155, prop.height),
-                (0.0150, 0.156),
-                (r * 0.88, 0.024),
+                (r * 0.96, 0.026),
+                (0.0180, h_neck_bot),
+                (0.0175, h_neck_top),
+                (0.0215, prop.height - 0.004),
+                (0.0205, prop.height),
+                (0.0160, prop.height),
+                (0.0155, h_neck_bot + 0.002),
+                (r * 0.88, 0.026),
                 (r * 0.92, 0.014),
                 (r * 0.88, 0.008),
                 (r * 0.76, 0.005),
@@ -600,8 +603,8 @@ def build_bench_environment(
     scene.world = world
     bg = world.node_tree.nodes.get("Background")
     if bg is not None:
-        bg.inputs["Color"].default_value = (0.003, 0.0035, 0.005, 1.0)
-        bg.inputs["Strength"].default_value = 0.25
+        bg.inputs["Color"].default_value = (0.002, 0.0025, 0.004, 1.0)
+        bg.inputs["Strength"].default_value = 0.08
 
     light_names: list[str] = []
     if include_lights:
@@ -1007,8 +1010,26 @@ def build_tape_labels(collections: dict[str, Any], materials: dict[str, Any]) ->
     tape_col = collections["Tape_Labels"]
     created: list[str] = []
 
-    nx = 16  # 17 cols x 7 rows = 119 top verts, 44 perimeter verts, 238 total solid verts
-    ny = 6
+    nx = 24
+    ny = 28
+
+    def _fbm_1d_tear(seed: int, t: float, side_offset: int) -> float:
+        """Organic paper-fiber tear offset in [-1, +1] combining diagonal rip slant, lobes & micro-fibers."""
+        # Macro diagonal hand-rip slant
+        slant = _det_rand(seed, side_offset + 1) * 0.45 * (t - 0.5) * 2.0
+        # Medium irregular paper tear lobes (interpolated value noise along edge)
+        acc = 0.0
+        amp_sum = 0.0
+        for oct_i, (freq, amp) in enumerate(((4.0, 0.48), (11.0, 0.32), (25.0, 0.20))):
+            u = t * freq
+            k0 = int(math.floor(u))
+            f = u - k0
+            s = f * f * (3.0 - 2.0 * f)
+            v0 = _det_rand(seed, side_offset + oct_i * 97 + k0 * 13)
+            v1 = _det_rand(seed, side_offset + oct_i * 97 + (k0 + 1) * 13)
+            acc += amp * (v0 + (v1 - v0) * s)
+            amp_sum += amp
+        return max(-1.15, min(1.15, slant + acc / max(amp_sum, 1e-6)))
 
     for spec in TAPE_SPECS:
         bm = bmesh.new()
@@ -1016,15 +1037,13 @@ def build_tape_labels(collections: dict[str, Any], materials: dict[str, Any]) ->
         half_l = spec.length * 0.5
         half_w = spec.width * 0.5
 
-        # Asymmetric jagged tear offsets on left (i=0) and right (i=nx) vertical edges
+        # Organic multi-octave fBM paper-fiber tears on left (i=0) and right (i=nx) edges
         left_tear = []
         right_tear = []
         for j in range(ny + 1):
-            # Sawtooth + fiber jitter so adjacent vertices form crisp irregular paper tears
-            saw_l = (1.0 if (j % 2 == 0) else -1.0) * 0.42
-            saw_r = (-1.0 if (j % 2 == 0) else 1.0) * 0.42
-            ol = (saw_l + 0.58 * _det_rand(spec.seed, 10 + j)) * TAPE_TEAR_AMP
-            or_ = (saw_r + 0.58 * _det_rand(spec.seed, 50 + j)) * TAPE_TEAR_AMP
+            v_frac = j / float(ny)
+            ol = _fbm_1d_tear(spec.seed, v_frac, 1000) * TAPE_TEAR_AMP
+            or_ = _fbm_1d_tear(spec.seed, v_frac, 2000) * TAPE_TEAR_AMP
             left_tear.append(ol)
             right_tear.append(or_)
 
@@ -1038,27 +1057,34 @@ def build_tape_labels(collections: dict[str, Any], materials: dict[str, Any]) ->
                 u_frac = i / float(nx)
                 lx = -half_l + u_frac * spec.length
                 ly = -half_w + v_frac * spec.width
-                # Apply jagged tear cleanly along left and right edges, fading into interior
+                # Smooth interior decay of torn edge profile so quads remain clean
                 if i == 0:
                     lx += left_tear[j]
                 elif i == 1:
-                    lx += left_tear[j] * 0.35
+                    lx += left_tear[j] * 0.45
+                elif i == 2:
+                    lx += left_tear[j] * 0.14
                 elif i == nx:
                     lx += right_tear[j]
                 elif i == nx - 1:
-                    lx += right_tear[j] * 0.35
+                    lx += right_tear[j] * 0.45
+                elif i == nx - 2:
+                    lx += right_tear[j] * 0.14
 
-                # Subtle paper-curl micro-waviness on long top/bottom borders
+                # Subtle paper-edge micro-waviness on long top/bottom borders
                 if j == 0 or j == ny:
-                    ly += 0.00035 * _det_rand(spec.seed, 100 + i * 7 + j)
+                    ly += 0.00028 * _det_rand(spec.seed, 100 + i * 7 + j)
 
-                # Organic crepe surface crinkle along Z (strictly Z_bot >= 0.00030 > 0!)
+                # Organic crepe surface crinkle + gentle micro-lift at torn ends (Z in [0.00025, 0.0018])
+                end_dist = min(u_frac, 1.0 - u_frac)
+                tip_curl = 0.00016 * max(0.0, 1.0 - end_dist / 0.14) ** 2
                 crinkle = (
-                    0.55 * math.sin(u_frac * math.pi * 5.0 + spec.seed * 0.13)
-                    + 0.45 * _det_rand(spec.seed, 300 + j * 31 + i)
+                    0.48 * math.sin(u_frac * math.pi * 6.5 + v_frac * 1.4 + spec.seed * 0.13)
+                    + 0.30 * math.cos(u_frac * math.pi * 13.0 - v_frac * 2.2 + spec.seed * 0.37)
+                    + 0.22 * _det_rand(spec.seed, 300 + j * 31 + i)
                 ) * TAPE_CRINKLE_AMP
-                zt = TAPE_Z_TOP_NOMINAL + crinkle
-                zb = max(0.00030, zt - TAPE_THICKNESS)
+                zt = min(0.00180, max(0.00043, TAPE_Z_TOP_NOMINAL + crinkle + tip_curl))
+                zb = max(0.00025, zt - TAPE_THICKNESS)
                 row_t.append(bm.verts.new((lx, ly, zt)))
                 row_b.append(bm.verts.new((lx, ly, zb)))
             top_grid.append(row_t)

@@ -24,9 +24,9 @@ GLARE_NODE_NAME: str = "FogGlow"
 FADE_NODE_NAME: str = "FadeToBlack"
 OUTPUT_NODE_NAME: str = "GroupOutput"
 
-DEFAULT_GLARE_THRESHOLD: float = 0.85
-DEFAULT_GLARE_SIZE: float = 0.65
-DEFAULT_GLARE_STRENGTH: float = 0.75
+DEFAULT_GLARE_THRESHOLD: float = 1.25
+DEFAULT_GLARE_SIZE: float = 0.55
+DEFAULT_GLARE_STRENGTH: float = 0.40
 VALID_GLARE_QUALITIES: tuple[str, ...] = ("High", "Medium", "Low")
 
 

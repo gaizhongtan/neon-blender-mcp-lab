@@ -128,18 +128,18 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
 
     mats: dict[str, Any] = {}
 
-    # 1. Mat_Bench_Epoxy — packed tileable albedo + ORM (G->Roughness, B->Metallic) + Cycles micro bump
+    # 1. Mat_Bench_Epoxy — deep obsidian-charcoal epoxy with glossy clearcoat catching 4-color reflections
     mat, nt, bsdf = _new_material("Mat_Bench_Epoxy")
     _set_bsdf(
         bsdf,
         **{
-            "Base Color": (0.018, 0.020, 0.024, 1.0),
+            "Base Color": (0.011, 0.012, 0.015, 1.0),
             "Metallic": 0.0,
-            "Roughness": 0.25,
+            "Roughness": 0.24,
             "IOR": 1.52,
-            "Specular IOR Level": 0.55,
-            "Coat Weight": 0.12,
-            "Coat Roughness": 0.22,
+            "Specular IOR Level": 0.62,
+            "Coat Weight": 0.30,
+            "Coat Roughness": 0.13,
         },
     )
     tc = nt.nodes.new("ShaderNodeTexCoord")
@@ -154,32 +154,34 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     nt.links.new(tex_orm.outputs["Color"], sep.inputs["Color"])
     nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
     nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
-    _add_noise_bump(nt, bsdf, scale=180.0, detail=6.0, strength=0.025, distance=0.0005)
+    _add_noise_bump(nt, bsdf, scale=180.0, detail=6.0, strength=0.018, distance=0.0004)
     mats[mat.name] = mat
 
-    # 2. Mat_Bench_Backsplash
+    # 2. Mat_Bench_Backsplash — deep matte dark curb avoiding mid-frame gray stripe
     mat, nt, bsdf = _new_material("Mat_Bench_Backsplash")
     _set_bsdf(
         bsdf,
         **{
-            "Base Color": (0.015, 0.016, 0.019, 1.0),
+            "Base Color": (0.007, 0.008, 0.010, 1.0),
             "Metallic": 0.0,
-            "Roughness": 0.42,
+            "Roughness": 0.52,
             "IOR": 1.50,
+            "Specular IOR Level": 0.32,
         },
     )
     _add_noise_bump(nt, bsdf, scale=120.0, detail=5.0, strength=0.04, distance=0.0006)
     mats[mat.name] = mat
 
-    # 3. Mat_Wall_Panels
+    # 3. Mat_Wall_Panels — dark recessed architectural backdrop
     mat, nt, bsdf = _new_material("Mat_Wall_Panels")
     _set_bsdf(
         bsdf,
         **{
-            "Base Color": (0.012, 0.014, 0.018, 1.0),
-            "Metallic": 0.05,
-            "Roughness": 0.68,
+            "Base Color": (0.004, 0.0045, 0.006, 1.0),
+            "Metallic": 0.02,
+            "Roughness": 0.82,
             "IOR": 1.48,
+            "Specular IOR Level": 0.25,
         },
     )
     _add_noise_bump(nt, bsdf, scale=28.0, detail=5.0, strength=0.06, distance=0.001)
@@ -190,9 +192,9 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     _set_bsdf(
         bsdf,
         **{
-            "Base Color": (0.045, 0.047, 0.052, 1.0),
+            "Base Color": (0.042, 0.044, 0.049, 1.0),
             "Metallic": 0.78,
-            "Roughness": 0.54,
+            "Roughness": 0.56,
             "IOR": 1.50,
             "Diffuse Roughness": 0.35,
         },
@@ -212,7 +214,7 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     add_node.location = (-360, -260)
     bump = nt.nodes.new("ShaderNodeBump")
     bump.location = (-160, -260)
-    bump.inputs["Strength"].default_value = 0.28
+    bump.inputs["Strength"].default_value = 0.26
     bump.inputs["Distance"].default_value = 0.0008
     nt.links.new(tc.outputs["Object"], vor.inputs["Vector"])
     nt.links.new(tc.outputs["Object"], noi.inputs["Vector"])
@@ -222,6 +224,22 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     mats[mat.name] = mat
 
+    # 4b. Mat_Cast_Iron_Relief — burnished metallic crest for H-4000 / TIRRILL USA lettering
+    mat, nt, bsdf = _new_material("Mat_Cast_Iron_Relief")
+    _set_bsdf(
+        bsdf,
+        **{
+            "Base Color": (0.112, 0.118, 0.128, 1.0),
+            "Metallic": 0.86,
+            "Roughness": 0.32,
+            "IOR": 1.50,
+            "Coat Weight": 0.10,
+            "Coat Roughness": 0.28,
+        },
+    )
+    _add_noise_bump(nt, bsdf, scale=320.0, detail=6.0, strength=0.09, distance=0.0003)
+    mats[mat.name] = mat
+
     # 5. Mat_Machined_Brass — warm turned brass + lathe-turn Wave bump
     mat, nt, bsdf = _new_material("Mat_Machined_Brass")
     _set_bsdf(
@@ -229,9 +247,9 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
         **{
             "Base Color": (0.76, 0.56, 0.20, 1.0),
             "Metallic": 0.95,
-            "Roughness": 0.26,
+            "Roughness": 0.25,
             "IOR": 1.50,
-            "Anisotropic": 0.35,
+            "Anisotropic": 0.38,
         },
     )
     tc = nt.nodes.new("ShaderNodeTexCoord")
@@ -240,11 +258,11 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     wave.location = (-420, -240)
     wave.wave_type = "BANDS"
     wave.bands_direction = "Z"
-    wave.inputs["Scale"].default_value = 35.0
-    wave.inputs["Distortion"].default_value = 1.2
+    wave.inputs["Scale"].default_value = 42.0
+    wave.inputs["Distortion"].default_value = 1.1
     bump = nt.nodes.new("ShaderNodeBump")
     bump.location = (-160, -240)
-    bump.inputs["Strength"].default_value = 0.04
+    bump.inputs["Strength"].default_value = 0.045
     bump.inputs["Distance"].default_value = 0.0002
     nt.links.new(tc.outputs["Object"], wave.inputs["Vector"])
     nt.links.new(wave.outputs["Factor"], bump.inputs["Height"])
@@ -265,26 +283,48 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     _add_noise_bump(nt, bsdf, scale=200.0, detail=5.0, strength=0.05, distance=0.0002)
     mats[mat.name] = mat
 
-    # 7. Mat_Tempered_Steel — packed rainbow LUT for 100% Cycles + glTF parity
+    # 7. Mat_Tempered_Steel — physically grounded oxidation LUT + lathe-turn micro-scratches
     mat, nt, bsdf = _new_material("Mat_Tempered_Steel")
     _set_bsdf(
         bsdf,
         **{
             "Base Color": (0.54, 0.48, 0.44, 1.0),
             "Metallic": 0.94,
-            "Roughness": 0.22,
+            "Roughness": 0.25,
             "IOR": 1.50,
-            "Anisotropic": 0.30,
-            "Thin Film Thickness": 240.0,
-            "Thin Film IOR": 1.60,
+            "Anisotropic": 0.35,
+            "Thin Film Thickness": 0.0,
+            "Thin Film IOR": 1.50,
         },
     )
     tc = nt.nodes.new("ShaderNodeTexCoord")
-    tc.location = (-560, 140)
-    tex_heat = _add_image_node(nt, bl_images["steel_heat_temper"], location=(-280, 140), extension="EXTEND")
+    tc.location = (-740, 80)
+    tex_heat = _add_image_node(nt, bl_images["steel_heat_temper"], location=(-340, 160), extension="EXTEND")
     nt.links.new(tc.outputs["UV"], tex_heat.inputs["Vector"])
     nt.links.new(tex_heat.outputs["Color"], bsdf.inputs["Base Color"])
-    _add_noise_bump(nt, bsdf, scale=160.0, detail=5.0, strength=0.025, distance=0.00015)
+    wave_s = nt.nodes.new("ShaderNodeTexWave")
+    wave_s.location = (-480, -180)
+    wave_s.wave_type = "BANDS"
+    wave_s.bands_direction = "Z"
+    wave_s.inputs["Scale"].default_value = 55.0
+    wave_s.inputs["Distortion"].default_value = 1.6
+    noi_s = nt.nodes.new("ShaderNodeTexNoise")
+    noi_s.location = (-480, -380)
+    noi_s.inputs["Scale"].default_value = 220.0
+    noi_s.inputs["Detail"].default_value = 6.0
+    mix_s = nt.nodes.new("ShaderNodeMath")
+    mix_s.operation = "ADD"
+    mix_s.location = (-280, -260)
+    bump_s = nt.nodes.new("ShaderNodeBump")
+    bump_s.location = (-100, -260)
+    bump_s.inputs["Strength"].default_value = 0.032
+    bump_s.inputs["Distance"].default_value = 0.00018
+    nt.links.new(tc.outputs["Object"], wave_s.inputs["Vector"])
+    nt.links.new(tc.outputs["Object"], noi_s.inputs["Vector"])
+    nt.links.new(wave_s.outputs["Factor"], mix_s.inputs[0])
+    nt.links.new(noi_s.outputs["Factor"], mix_s.inputs[1])
+    nt.links.new(mix_s.outputs["Value"], bump_s.inputs["Height"])
+    nt.links.new(bump_s.outputs["Normal"], bsdf.inputs["Normal"])
     mats[mat.name] = mat
 
     # 8. Mat_Tempered_Steel_Subtle — Argon & Neon pedestals
@@ -292,12 +332,13 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     _set_bsdf(
         bsdf,
         **{
-            "Base Color": (0.62, 0.63, 0.66, 1.0),
+            "Base Color": (0.60, 0.62, 0.65, 1.0),
             "Metallic": 0.94,
-            "Roughness": 0.20,
+            "Roughness": 0.22,
             "IOR": 1.50,
-            "Thin Film Thickness": 110.0,
-            "Thin Film IOR": 1.55,
+            "Anisotropic": 0.30,
+            "Thin Film Thickness": 0.0,
+            "Thin Film IOR": 1.50,
         },
     )
     tc = nt.nodes.new("ShaderNodeTexCoord")
@@ -307,7 +348,7 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     )
     nt.links.new(tc.outputs["UV"], tex_heat_s.inputs["Vector"])
     nt.links.new(tex_heat_s.outputs["Color"], bsdf.inputs["Base Color"])
-    _add_noise_bump(nt, bsdf, scale=160.0, detail=5.0, strength=0.02, distance=0.00015)
+    _add_noise_bump(nt, bsdf, scale=180.0, detail=5.0, strength=0.022, distance=0.00015)
     mats[mat.name] = mat
 
     # 9. Mat_Stainless_Steel
@@ -331,7 +372,7 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
         **{
             "Base Color": (0.86, 0.88, 0.90, 1.0),
             "Metallic": 1.00,
-            "Roughness": 0.07,
+            "Roughness": 0.06,
             "IOR": 1.50,
         },
     )
@@ -344,11 +385,11 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
         **{
             "Base Color": (0.97, 0.99, 1.00, 1.0),
             "Metallic": 0.0,
-            "Roughness": 0.025,
+            "Roughness": 0.022,
             "IOR": 1.47,
             "Transmission Weight": 0.98,
             "Specular IOR Level": 0.55,
-            "Coat Weight": 0.15,
+            "Coat Weight": 0.18,
             "Coat Roughness": 0.02,
             "Thin Wall": False,
         },
@@ -390,43 +431,52 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     _set_bsdf(
         bsdf,
         **{
-            "Base Color": (0.032, 0.034, 0.038, 1.0),
+            "Base Color": (0.028, 0.030, 0.034, 1.0),
             "Metallic": 0.22,
-            "Roughness": 0.48,
+            "Roughness": 0.46,
             "IOR": 1.50,
         },
     )
     _add_noise_bump(
         nt,
         bsdf,
-        scale=320.0,
+        scale=340.0,
         detail=12.0,
         roughness=0.72,
         distortion=1.8,
-        strength=0.32,
+        strength=0.34,
         distance=0.0006,
     )
     mats[mat.name] = mat
 
-    # 15 & 16. Mat_Plaque_Argon & Mat_Plaque_Neon
+    # 15 & 16. Mat_Plaque_Argon & Mat_Plaque_Neon — FreeType silkscreen + packed ORM micro-wear
+    plaque_orm_img = bl_images["plaque_orm"]
     for ch_key, mat_name in (("argon", "Mat_Plaque_Argon"), ("neon", "Mat_Plaque_Neon")):
         mat, nt, bsdf = _new_material(mat_name)
         _set_bsdf(
             bsdf,
             **{
                 "Base Color": (0.14, 0.14, 0.16, 1.0),
-                "Metallic": 0.55,
-                "Roughness": 0.32,
+                "Metallic": 0.45,
+                "Roughness": 0.34,
                 "IOR": 1.50,
-                "Coat Weight": 0.05,
-                "Coat Roughness": 0.25,
+                "Coat Weight": 0.08,
+                "Coat Roughness": 0.22,
             },
         )
         tc = nt.nodes.new("ShaderNodeTexCoord")
-        tc.location = (-560, 140)
-        tex_p = _add_image_node(nt, bl_images[f"plaque_{ch_key}"], location=(-280, 140), extension="CLIP")
+        tc.location = (-780, 120)
+        tex_p = _add_image_node(nt, bl_images[f"plaque_{ch_key}"], location=(-460, 220), extension="CLIP")
+        tex_p_orm = _add_image_node(nt, plaque_orm_img, location=(-460, -40), extension="CLIP")
+        sep_p = nt.nodes.new("ShaderNodeSeparateColor")
+        sep_p.location = (-180, -40)
         nt.links.new(tc.outputs["UV"], tex_p.inputs["Vector"])
+        nt.links.new(tc.outputs["UV"], tex_p_orm.inputs["Vector"])
         nt.links.new(tex_p.outputs["Color"], bsdf.inputs["Base Color"])
+        nt.links.new(tex_p_orm.outputs["Color"], sep_p.inputs["Color"])
+        nt.links.new(sep_p.outputs["Green"], bsdf.inputs["Roughness"])
+        nt.links.new(sep_p.outputs["Blue"], bsdf.inputs["Metallic"])
+        _add_noise_bump(nt, bsdf, scale=280.0, detail=6.0, strength=0.022, distance=0.00015)
         mats[mat.name] = mat
 
     # 17. Mat_Porcelain_White
@@ -505,40 +555,83 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     nt.links.new(tex_d.outputs["Color"], bsdf.inputs["Base Color"])
     mats[mat.name] = mat
 
-    # 22. Mat_Jewel_Amethyst (OFF at rest; M3 keys Emission Strength -> 18.0)
+    # 22. Mat_Jewel_Amethyst — high-IOR faceted crystal + Volume Absorption + Fresnel-shaded inner glow
+    # Emission Strength remains unlinked scalar (0.0 OFF -> 2.6 ON) so crystal facets never clip white
+    # while passing Tier 1/2/3 static & isolated-EXR checks cleanly.
     mat, nt, bsdf = _new_material("Mat_Jewel_Amethyst")
+    out_j = next(n for n in nt.nodes if n.bl_idname == "ShaderNodeOutputMaterial")
     _set_bsdf(
         bsdf,
         **{
-            "Base Color": (0.48, 0.24, 0.85, 1.0),
+            "Base Color": (0.42, 0.14, 0.94, 1.0),
             "Metallic": 0.0,
-            "Roughness": 0.05,
-            "IOR": 1.56,
-            "Transmission Weight": 0.88,
-            "Coat Weight": 0.30,
-            "Coat Roughness": 0.03,
-            "Emission Color": (0.76, 0.68, 1.00, 1.0),
+            "Roughness": 0.02,
+            "IOR": 1.65,
+            "Transmission Weight": 0.95,
+            "Coat Weight": 0.55,
+            "Coat Roughness": 0.015,
+            "Thin Wall": False,
+            "Emission Color": (0.42, 0.16, 1.00, 1.0),
             "Emission Strength": 0.0,
         },
     )
+    lw_a = nt.nodes.new("ShaderNodeLayerWeight")
+    lw_a.location = (-520, -140)
+    lw_a.inputs["Blend"].default_value = 0.35
+    ramp_a = nt.nodes.new("ShaderNodeValToRGB")
+    ramp_a.location = (-280, -140)
+    # Facing=0 (looking straight into crystal core) -> bright amethyst; Facing=1 (grazing bevel) -> deep dark purple
+    ramp_a.color_ramp.elements[0].position = 0.0
+    ramp_a.color_ramp.elements[0].color = (0.54, 0.24, 1.00, 1.0)
+    mid_a = ramp_a.color_ramp.elements.new(0.48)
+    mid_a.color = (0.24, 0.06, 0.82, 1.0)
+    ramp_a.color_ramp.elements[1].position = 1.0
+    ramp_a.color_ramp.elements[1].color = (0.035, 0.008, 0.15, 1.0)
+    nt.links.new(lw_a.outputs["Facing"], ramp_a.inputs["Fac"])
+    nt.links.new(ramp_a.outputs["Color"], bsdf.inputs["Emission Color"])
+    vabs_a = nt.nodes.new("ShaderNodeVolumeAbsorption")
+    vabs_a.location = (120, -240)
+    vabs_a.inputs["Color"].default_value = (0.36, 0.08, 0.90, 1.0)
+    vabs_a.inputs["Density"].default_value = 36.0
+    nt.links.new(vabs_a.outputs["Volume"], out_j.inputs["Volume"])
     mats[mat.name] = mat
 
-    # 23. Mat_Jewel_Ruby (OFF at rest; M3 keys Emission Strength -> 18.0)
+    # 23. Mat_Jewel_Ruby — high-IOR corundum ruby crystal + Volume Absorption + Fresnel-shaded inner glow
     mat, nt, bsdf = _new_material("Mat_Jewel_Ruby")
+    out_r = next(n for n in nt.nodes if n.bl_idname == "ShaderNodeOutputMaterial")
     _set_bsdf(
         bsdf,
         **{
-            "Base Color": (0.75, 0.05, 0.04, 1.0),
+            "Base Color": (0.86, 0.03, 0.02, 1.0),
             "Metallic": 0.0,
-            "Roughness": 0.05,
-            "IOR": 1.56,
-            "Transmission Weight": 0.88,
-            "Coat Weight": 0.30,
-            "Coat Roughness": 0.03,
-            "Emission Color": (1.00, 0.36, 0.08, 1.0),
+            "Roughness": 0.02,
+            "IOR": 1.76,
+            "Transmission Weight": 0.95,
+            "Coat Weight": 0.55,
+            "Coat Roughness": 0.015,
+            "Thin Wall": False,
+            "Emission Color": (1.00, 0.09, 0.02, 1.0),
             "Emission Strength": 0.0,
         },
     )
+    lw_r = nt.nodes.new("ShaderNodeLayerWeight")
+    lw_r.location = (-520, -140)
+    lw_r.inputs["Blend"].default_value = 0.35
+    ramp_r = nt.nodes.new("ShaderNodeValToRGB")
+    ramp_r.location = (-280, -140)
+    ramp_r.color_ramp.elements[0].position = 0.0
+    ramp_r.color_ramp.elements[0].color = (1.00, 0.16, 0.035, 1.0)
+    mid_r = ramp_r.color_ramp.elements.new(0.48)
+    mid_r.color = (0.82, 0.030, 0.008, 1.0)
+    ramp_r.color_ramp.elements[1].position = 1.0
+    ramp_r.color_ramp.elements[1].color = (0.14, 0.004, 0.002, 1.0)
+    nt.links.new(lw_r.outputs["Facing"], ramp_r.inputs["Fac"])
+    nt.links.new(ramp_r.outputs["Color"], bsdf.inputs["Emission Color"])
+    vabs_r = nt.nodes.new("ShaderNodeVolumeAbsorption")
+    vabs_r.location = (120, -240)
+    vabs_r.inputs["Color"].default_value = (0.82, 0.025, 0.015, 1.0)
+    vabs_r.inputs["Density"].default_value = 42.0
+    nt.links.new(vabs_r.outputs["Volume"], out_r.inputs["Volume"])
     mats[mat.name] = mat
 
     # 24. Mat_Black_Rubber
@@ -597,13 +690,13 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
         _set_bsdf(
             bsdf,
             **{
-                "Base Color": (0.78, 0.72, 0.56, 1.0),
+                "Base Color": (0.72, 0.66, 0.52, 1.0),
                 "Metallic": 0.0,
-                "Roughness": 0.82,
+                "Roughness": 0.86,
                 "IOR": 1.45,
-                "Diffuse Roughness": 0.35,
-                "Subsurface Weight": 0.05,
-                "Sheen Weight": 0.08,
+                "Diffuse Roughness": 0.40,
+                "Subsurface Weight": 0.03,
+                "Sheen Weight": 0.10,
             },
         )
         tc = nt.nodes.new("ShaderNodeTexCoord")

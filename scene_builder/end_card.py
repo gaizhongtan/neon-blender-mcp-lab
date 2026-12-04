@@ -21,7 +21,7 @@ from typing import Any
 
 import numpy as np
 
-from .textures import encode_png_rgba
+from .textures import _get_ft_engine, encode_png_rgba
 
 END_CARD_START_FRAME: int = 715
 END_CARD_END_FRAME: int = 839
@@ -30,6 +30,9 @@ END_CARD_FRAME_COUNT: int = END_CARD_END_FRAME - END_CARD_START_FRAME + 1  # 125
 END_CARD_TEXT: str = "Gemini 4 Neon"
 
 LOCAL_FONT_CANDIDATES: tuple[str, ...] = (
+    "/usr/share/fonts/truetype/manrope/Manrope-Medium.ttf",
+    "/usr/share/fonts/truetype/montserrat/Montserrat-Medium.ttf",
+    "/usr/share/fonts/truetype/manrope/Manrope-Regular.ttf",
     "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
@@ -238,10 +241,55 @@ def _rasterize_wordmark_alpha(
     *,
     force_sdf: bool = False,
 ) -> tuple[np.ndarray, str]:
-    """Rasterize crisp anti-aliased white wordmark alpha mask in [0, 1]."""
+    """Rasterize crisp anti-aliased white wordmark alpha mask in [0, 1] via FreeType (100% dual-Python)."""
     if not force_sdf:
         font_path = _find_local_font()
         if font_path is not None:
+            # 1. Primary: dual-Python ctypes FreeType 2 (identical on host Py 3.12 & Blender Py 3.13)
+            eng = _get_ft_engine()
+            if eng.available:
+                tracking_px = max(0.0, font_px * 0.015)
+                res = eng.render_glyphs(font_path, text, font_px, tracking_px=tracking_px)
+                if res is not None:
+                    glyphs, total_w, ascender = res
+                    pad = max(8, int(round(font_px * 0.18)))
+                    min_x = 0.0
+                    max_x = float(total_w)
+                    min_y = -float(ascender)
+                    max_y = float(font_px) * 0.30
+                    for g in glyphs:
+                        cov = g["bitmap"]
+                        if cov is None:
+                            continue
+                        gx0 = float(g["x"])
+                        gy0 = float(g["y_from_baseline"])
+                        min_x = min(min_x, gx0)
+                        max_x = max(max_x, gx0 + cov.shape[1])
+                        min_y = min(min_y, gy0)
+                        max_y = max(max_y, gy0 + cov.shape[0])
+                    tw = max(16, int(math.ceil(max_x - min_x)) + 2 * pad)
+                    th = max(16, int(math.ceil(max_y - min_y)) + 2 * pad)
+                    alpha = np.zeros((th, tw), dtype=np.float64)
+                    ox = pad - min_x
+                    oy = pad - min_y
+                    for g in glyphs:
+                        cov = g["bitmap"]
+                        if cov is None:
+                            continue
+                        x0 = int(round(ox + float(g["x"])))
+                        y0 = int(round(oy + float(g["y_from_baseline"])))
+                        gh, gw = cov.shape
+                        dx0, dy0 = max(0, x0), max(0, y0)
+                        dx1, dy1 = min(tw, x0 + gw), min(th, y0 + gh)
+                        if dx1 > dx0 and dy1 > dy0:
+                            sx0, sy0 = dx0 - x0, dy0 - y0
+                            alpha[dy0:dy1, dx0:dx1] = np.maximum(
+                                alpha[dy0:dy1, dx0:dx1],
+                                cov[sy0 : sy0 + (dy1 - dy0), sx0 : sx0 + (dx1 - dx0)],
+                            )
+                    return np.clip(alpha, 0.0, 1.0), os.path.basename(font_path)
+
+            # 2. Secondary: lazy Pillow fallback if FreeType shared lib unavailable
             try:
                 from PIL import Image, ImageDraw, ImageFont
 
@@ -295,10 +343,19 @@ def _get_layout_cache(width: int, height: int, *, force_sdf: bool = False) -> di
     vign = 1.0 - 0.14 * np.clip(((uu - 0.5) * 1.8) ** 2 + ((vv - 0.5) * 1.8) ** 2 - 0.35, 0.0, 1.0)
     bg_rgb *= vign[:, :, None]
 
+    # Deterministic ±0.5 LSB triangular-PDF spatial dither field eliminating 8-bit gradient banding
+    iy = np.arange(h, dtype=np.uint32)[:, None]
+    ix = np.arange(w, dtype=np.uint32)[None, :]
+    h1 = (ix * np.uint32(1664525) ^ iy * np.uint32(1013904223)) * np.uint32(2246822519)
+    h1 ^= h1 >> np.uint32(16)
+    h2 = (ix * np.uint32(2246822519) ^ iy * np.uint32(3266489917)) * np.uint32(668265263)
+    h2 ^= h2 >> np.uint32(16)
+    dither_tpdf = 0.5 * ((h1.astype(np.float64) + h2.astype(np.float64)) / 4294967295.0 - 1.0)
+
     # Typography rasterization & lock-up geometry
-    font_px = max(16, int(round(0.100 * h)))
+    font_px = max(16, int(round(0.098 * h)))
     text_alpha, font_used = _rasterize_wordmark_alpha(END_CARD_TEXT, font_px, force_sdf=force_sdf)
-    shadow_alpha = _gaussian_blur_2d(text_alpha, max(1.0, 3.0 * scale))
+    shadow_alpha = _gaussian_blur_2d(text_alpha, max(1.0, 3.2 * scale))
 
     # Measure tight ink bounds inside padded alpha mask for razor horizontal/vertical centering
     ys, xs = np.where(text_alpha > 0.05)
@@ -312,7 +369,7 @@ def _get_layout_cache(width: int, height: int, *, force_sdf: bool = False) -> di
     text_ink_cy = 0.5 * (ink_y0 + ink_y1)
 
     r_star = 0.072 * h
-    gap = 0.030 * h
+    gap = 0.032 * h
     lockup_w = (2.0 * r_star) + gap + text_ink_w
     x_star_final = 0.5 * w - 0.5 * lockup_w + r_star
     x_text_ink_left = x_star_final + r_star + gap
@@ -326,6 +383,7 @@ def _get_layout_cache(width: int, height: int, *, force_sdf: bool = False) -> di
         "uu": uu,
         "vv": vv,
         "bg_rgb": bg_rgb,
+        "dither_tpdf": dither_tpdf,
         "r_star": r_star,
         "x_star_final": x_star_final,
         "y_star": 0.50 * h,
@@ -347,40 +405,46 @@ def _render_sparkle_layer(
     cy: float,
     radius: float,
     shimmer: float = 1.0,
+    angle_deg: float = 0.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Render 4-color Google Gemini sparkle (star_rgb, star_alpha, bloom_rgb) over a tight ROI."""
+    """Render sleek 4-color Google Gemini sparkle (p=0.52 astroid) with dual-scale inner+outer bloom."""
     r = max(2.0, float(radius))
-    sigma_bloom = max(1.5, 0.032 * height)
-    margin = int(math.ceil(r + 3.5 * sigma_bloom + 4.0))
+    sigma_inner = max(1.0, 0.013 * height)
+    sigma_outer = max(2.0, 0.040 * height)
+    margin = int(math.ceil(r + 3.4 * sigma_outer + 4.0))
 
     x0 = max(0, int(math.floor(cx - margin)))
     x1 = min(width, int(math.ceil(cx + margin)))
     y0 = max(0, int(math.floor(cy - margin)))
     y1 = min(height, int(math.ceil(cy + margin)))
 
-    roi_h = max(1, y1 - y0)
-    roi_w = max(1, x1 - x0)
-
     yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float64)
-    dx = (xx + 0.5) - cx
-    dy = (yy + 0.5) - cy
-    dist = np.hypot(dx, dy)
+    dx_raw = (xx + 0.5) - cx
+    dy_raw = (yy + 0.5) - cy
+    dist = np.hypot(dx_raw, dy_raw)
 
-    # Smooth concave 4-point diamond astroid SDF: (|dx|/R)^0.58 + (|dy|/R)^0.58 <= 1
-    p = 0.58
+    # Rotate local sparkle coordinates cleanly during entrance glide-in
+    if abs(angle_deg) > 1e-4:
+        rad = math.radians(angle_deg)
+        ca, sa = math.cos(rad), math.sin(rad)
+        dx = dx_raw * ca + dy_raw * sa
+        dy = -dx_raw * sa + dy_raw * ca
+    else:
+        dx, dy = dx_raw, dy_raw
+
+    # Sleek Google Gemini concave 4-point diamond astroid SDF: (|dx|/R)^0.52 + (|dy|/R)^0.52 <= 1
+    p = 0.52
     ax = np.abs(dx) / r
     ay = np.abs(dy) / r
     f_val = np.power(ax + 1e-12, p) + np.power(ay + 1e-12, p)
-    # Approximate Euclidean gradient magnitude for uniform 1.5 px anti-aliasing
     grad_x = p * np.power(ax + 1e-4, p - 1.0) / r
     grad_y = p * np.power(ay + 1e-4, p - 1.0) / r
     grad_mag = np.maximum(np.hypot(grad_x, grad_y), 1.0 / (r * 2.0))
     signed_px = (f_val - 1.0) / grad_mag
-    star_alpha = 1.0 - _smoothstep(-0.85, 0.85, signed_px)
+    star_alpha = 1.0 - _smoothstep(-0.80, 0.80, signed_px)
 
-    # Smooth 4-color angular quadrant blend (Blue=45, Red=135, Yellow=225, Green=315 in screen coords)
-    # Use math screen angle where +Y is down, flipped so top-left is 135 deg & top-right is 45 deg
-    theta = np.arctan2(-dy, dx)  # [-pi, pi], 0=+X right, +pi/2=-Y up
+    # Smooth 4-color Google angular quadrant blend (Blue=45, Red=135, Yellow=225, Green=315)
+    theta = np.arctan2(-dy, dx)
     w_blue = np.maximum(0.0, np.cos(theta - math.radians(45.0))) ** 2
     w_red = np.maximum(0.0, np.cos(theta - math.radians(135.0))) ** 2
     w_yellow = np.maximum(0.0, np.cos(theta - math.radians(-135.0))) ** 2
@@ -394,13 +458,15 @@ def _render_sparkle_layer(
         + w_green[:, :, None] * _COL_GREEN[None, None, :]
     ) / w_sum[:, :, None]
 
-    # Luminous white-tinted central core glow
-    core_boost = 0.34 * shimmer * np.exp(-((dist / (0.36 * r)) ** 2))
+    # Luminous crystalline core boost
+    core_boost = 0.36 * shimmer * np.exp(-((dist / (0.33 * r)) ** 2))
     star_rgb = np.clip(star_rgb * (1.0 - core_boost[:, :, None]) + 255.0 * core_boost[:, :, None], 0.0, 255.0)
 
-    # Outer additive Gaussian bloom halo
+    # Dual-scale additive optical bloom: tight vibrant edge glow + wide soft atmospheric halo
     premul = star_rgb * star_alpha[:, :, None]
-    bloom_rgb = _gaussian_blur_2d(premul, sigma_bloom) * (0.46 * shimmer)
+    bloom_inner = _gaussian_blur_2d(premul, sigma_inner) * (0.28 * shimmer)
+    bloom_outer = _gaussian_blur_2d(premul, sigma_outer) * (0.34 * shimmer)
+    bloom_rgb = bloom_inner + bloom_outer
 
     return (
         np.array([x0, y0, x1, y1], dtype=np.int64),
@@ -416,6 +482,7 @@ def _frame_animation_params(frame: int) -> dict[str, float]:
         return {
             "master_alpha": 0.0,
             "star_scale": 1.0,
+            "star_angle_deg": 0.0,
             "glide_t": 1.0,
             "text_alpha": 1.0,
             "text_slide_t": 1.0,
@@ -433,15 +500,20 @@ def _frame_animation_params(frame: int) -> dict[str, float]:
     else:
         master_alpha = _raised_cosine_down((f - 822) / 15.0)
 
-    # Star pop-in scale (f715..f726: 0.68 -> 1.02 -> 1.00)
+    # Star pop-in scale (f715..f726: 0.68 -> 1.03 -> 1.00) & graceful 16 deg -> 0 deg twist
     if f < 723:
         t = max(0.0, (f - 715) / 8.0)
-        star_scale = 0.68 + 0.34 * _ease_out_cubic(t)
+        star_scale = 0.68 + 0.35 * _ease_out_cubic(t)
     elif f < 726:
         t = (f - 723) / 3.0
-        star_scale = 1.02 - 0.02 * t
+        star_scale = 1.03 - 0.03 * t
     else:
         star_scale = 1.00
+
+    if f < 744:
+        star_angle_deg = 16.0 * (1.0 - _ease_out_cubic(max(0.0, (f - 715) / 29.0)))
+    else:
+        star_angle_deg = 0.0
 
     # Star glide from center -> lockup left (f726..f744)
     if f <= 726:
@@ -470,6 +542,7 @@ def _frame_animation_params(frame: int) -> dict[str, float]:
     return {
         "master_alpha": max(0.0, min(1.0, master_alpha)),
         "star_scale": star_scale,
+        "star_angle_deg": star_angle_deg,
         "glide_t": glide_t,
         "text_alpha": max(0.0, min(1.0, text_alpha)),
         "text_slide_t": text_slide_t,
@@ -495,7 +568,7 @@ def render_end_card_frame(
     params = _frame_animation_params(f)
     master_alpha = params["master_alpha"]
 
-    # Exact digital black on terminal frames f838-f839
+    # Exact digital black on terminal frames f838-f839 (strictly zero dither!)
     if master_alpha <= 1e-6:
         rgba = np.zeros((h, w, 4), dtype=np.uint8)
         rgba[:, :, 3] = 255
@@ -516,15 +589,23 @@ def render_end_card_frame(
     halo_rgb = np.array([18.0, 36.0, 56.0], dtype=np.float64)
     canvas += halo_field[:, :, None] * halo_rgb[None, None, :]
 
-    # Composite sparkle outer bloom + crisp 4-color star
+    # Composite sparkle dual-scale bloom + crisp 4-color star
     r_cur = layout["r_star"] * params["star_scale"]
-    roi, star_rgba, bloom_rgb = _render_sparkle_layer(w, h, cx, cy, r_cur, shimmer=params["shimmer"])
+    roi, star_rgba, bloom_rgb = _render_sparkle_layer(
+        w,
+        h,
+        cx,
+        cy,
+        r_cur,
+        shimmer=params["shimmer"],
+        angle_deg=params["star_angle_deg"],
+    )
     x0, y0, x1, y1 = int(roi[0]), int(roi[1]), int(roi[2]), int(roi[3])
     canvas[y0:y1, x0:x1, :] += bloom_rgb
     sa = star_rgba[:, :, 3:4]
     canvas[y0:y1, x0:x1, :] = canvas[y0:y1, x0:x1, :] * (1.0 - sa) + star_rgba[:, :, :3] * sa
 
-    # Composite "Gemini 4 Neon" wordmark with subtle dark-cobalt drop glow
+    # Composite "Gemini 4 Neon" geometric wordmark with soft dark-cobalt drop shadow
     ta = params["text_alpha"]
     if ta > 1e-4:
         slide_px = (1.0 - params["text_slide_t"]) * (0.022 * w)
@@ -534,7 +615,6 @@ def render_end_card_frame(
         sh_mask = layout["shadow_alpha"]
         mh, mw = mask.shape
 
-        # Compute clipped overlap between mask and canvas
         dst_x0 = max(0, tx0)
         dst_y0 = max(0, ty0)
         dst_x1 = min(w, tx0 + mw)
@@ -545,19 +625,17 @@ def render_end_card_frame(
             src_x1 = src_x0 + (dst_x1 - dst_x0)
             src_y1 = src_y0 + (dst_y1 - dst_y0)
 
-            # Drop shadow offset slightly downward
             sh_a = (sh_mask[src_y0:src_y1, src_x0:src_x1] * (0.24 * ta))[:, :, None]
             shadow_col = np.array([6.0, 16.0, 48.0], dtype=np.float64)
             patch = canvas[dst_y0:dst_y1, dst_x0:dst_x1, :]
             patch = patch * (1.0 - sh_a) + shadow_col[None, None, :] * sh_a
 
-            # Crisp white typography
             fg_a = (mask[src_y0:src_y1, src_x0:src_x1] * ta)[:, :, None]
             patch = patch * (1.0 - fg_a) + 255.0 * fg_a
             canvas[dst_y0:dst_y1, dst_x0:dst_x1, :] = patch
 
-    # Apply master fade-in / fade-out envelope
-    canvas *= master_alpha
+    # Apply master fade-in / fade-out envelope + smooth ±0.5 LSB TPDF dither (zero banding)
+    canvas = canvas * master_alpha + layout["dither_tpdf"][:, :, None] * master_alpha
 
     rgba = np.empty((h, w, 4), dtype=np.uint8)
     rgba[:, :, :3] = np.clip(np.rint(canvas), 0, 255).astype(np.uint8)

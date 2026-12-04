@@ -288,7 +288,7 @@ def _build_psu_chassis(spec: PowerSupplySpec, collection: Any, materials: dict[s
         nf.material_index = 2
     bm_tb.free()
 
-    # 7. Pilot Jewel stepped polished chrome bezel ring on front panel (mat_idx=2)
+    # 7. Pilot Jewel stepped polished chrome bezel ring + recessed parabolic reflector cup (mat_idx=2)
     jx, _, jz = PSU_JEWEL_LOCAL_POS
     bm_jb = bmesh.new()
     bezel_prof = [
@@ -300,6 +300,18 @@ def _build_psu_chassis(spec: PowerSupplySpec, collection: Any, materials: dict[s
         (0.0088, 0.000),
     ]
     _add_lathe_profile(bm_jb, bezel_prof, segments=28, mat_idx=2, cap_bottom=False, cap_top=False)
+    # Parabolic polished chrome reflector dish sitting immediately behind jewel dome (z=0.0008..0.0040)
+    reflector_prof = [
+        (0.0005, 0.0008),
+        (0.0038, 0.0014),
+        (0.0068, 0.0026),
+        (0.0086, 0.0040),
+        (0.0086, 0.0032),
+        (0.0066, 0.0019),
+        (0.0035, 0.0008),
+        (0.0005, 0.0003),
+    ]
+    _add_lathe_profile(bm_jb, reflector_prof, segments=24, mat_idx=2, cap_bottom=True, cap_top=True)
     m_jb = Matrix.Translation((jx, -bd, jz)) @ Matrix.Rotation(math.pi * 0.5, 4, "X")
     bmesh.ops.transform(bm_jb, matrix=m_jb, verts=bm_jb.verts)
     vmap = [bm.verts.new(v.co) for v in bm_jb.verts]
@@ -428,20 +440,62 @@ def _build_psu_jewel(
     collection: Any,
     mat_jewel: Any,
 ) -> Any:
-    """Build flat-shaded 12-facet multi-tiered cut-crystal jewel pilot lamp dome."""
+    """Build flat-shaded brilliant-cut 12-facet alternating-tier crystal pilot jewel dome."""
     import bmesh
     from mathutils import Matrix
 
     bm = bmesh.new()
-    # 12 radial prism facets x 3 stepped crown tiers + flat table center along +Z, then rotate -> -Y
-    jewel_prof = [
-        (0.0086, 0.000),
-        (0.0086, 0.0032),
-        (0.0072, 0.0065),
-        (0.0046, 0.0090),
-        (0.0024, 0.0100),
-    ]
-    _add_lathe_profile(bm, jewel_prof, segments=12, mat_idx=0, cap_bottom=True, cap_top=True)
+    segs = 12
+    # Multi-tier brilliant-cut crystal dome with 15-deg alternating phase shifts creating true
+    # diamond-cut star & bezel triangular facets catching crisp internal refraction glints
+    tiers = (
+        (0.0086, 0.0000, 0.0),
+        (0.0086, 0.0026, 0.0),
+        (0.0079, 0.0054, 0.5),   # shifted half-step for diamond kite facets
+        (0.0061, 0.0080, 0.0),   # upper bezel tier
+        (0.0034, 0.0098, 0.5),   # star crown ring
+        (0.0020, 0.0104, 0.5),   # flat octagonal/12-gon table
+    )
+    rings: list[list[Any]] = []
+    for r, z, phase_step in tiers:
+        ring: list[Any] = []
+        for s in range(segs):
+            ang = 2.0 * math.pi * (s + phase_step) / float(segs)
+            ring.append(bm.verts.new((r * math.cos(ang), r * math.sin(ang), z)))
+        rings.append(ring)
+
+    # Connect tiers: straight quads when phase matches, alternating triangles when phase shifts!
+    for ti in range(len(tiers) - 1):
+        r0 = rings[ti]
+        r1 = rings[ti + 1]
+        p0 = tiers[ti][2]
+        p1 = tiers[ti + 1][2]
+        if abs(p0 - p1) < 1e-6:
+            for s in range(segs):
+                sn = (s + 1) % segs
+                f = bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
+                f.material_index = 0
+        elif p1 > p0:
+            for s in range(segs):
+                sn = (s + 1) % segs
+                f1 = bm.faces.new((r0[s], r0[sn], r1[s]))
+                f1.material_index = 0
+                f2 = bm.faces.new((r0[sn], r1[sn], r1[s]))
+                f2.material_index = 0
+        else:
+            for s in range(segs):
+                sn = (s + 1) % segs
+                f1 = bm.faces.new((r0[s], r0[sn], r1[sn]))
+                f1.material_index = 0
+                f2 = bm.faces.new((r0[s], r1[sn], r1[s]))
+                f2.material_index = 0
+
+    # Bottom cap & top crystal table
+    f_bot = bm.faces.new(list(reversed(rings[0])))
+    f_bot.material_index = 0
+    f_top = bm.faces.new(rings[-1])
+    f_top.material_index = 0
+
     bmesh.ops.transform(bm, matrix=Matrix.Rotation(math.pi * 0.5, 4, "X"), verts=bm.verts)
 
     jx, jy, jz = PSU_JEWEL_LOCAL_POS
@@ -452,7 +506,7 @@ def _build_psu_jewel(
         [mat_jewel],
         location=(jx, jy - 0.004, jz),
         parent=psu_obj,
-        auto_smooth_deg=0.0,  # sharp flat crystal prism facets!
+        auto_smooth_deg=0.0,  # razor-sharp flat diamond-cut crystal facets!
     )
 
 

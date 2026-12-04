@@ -1,0 +1,62 @@
+{
+  "job_id": "job_001_lookdev_v1",
+  "action": "render_stills",
+  "preset": "animated_20shot",
+  "device": "auto",
+  "denoiser": "auto",
+  "denoise": true,
+  "glare": true,
+  "width": 1920,
+  "height": 1080,
+  "samples": 64,
+  "adaptive_threshold": 0.015,
+  "max_bounces": 8,
+  "diffuse_bounces": 3,
+  "glossy_bounces": 4,
+  "transmission_bounces": 8,
+  "transparent_max_bounces": 8,
+  "volume_bounces": 2,
+  "volume_step_rate": 0.45,
+  "volume_max_steps": 128,
+  "sample_clamp_indirect": 8.0,
+  "publish_to_artifacts": false,
+  "shots": [
+    "S02",
+    {
+      "shot_id": "S03_arc",
+      "filename": "lookdev_S03_argon_arc_f080.png",
+      "camera": "Cam_S03",
+      "frame": 80,
+      "source": "blender"
+    },
+    "S04",
+    {
+      "shot_id": "S05_tape",
+      "filename": "lookdev_S05_carbon_tape_f165.png",
+      "camera": "Cam_S05",
+      "frame": 165,
+      "source": "blender"
+    },
+    "S08",
+    "S12",
+    {
+      "shot_id": "S13_vortex",
+      "filename": "lookdev_S13_hydrogen_vortex_f405.png",
+      "camera": "Cam_S13",
+      "frame": 405,
+      "source": "blender"
+    },
+    "S14",
+    "S16",
+    {
+      "shot_id": "S17_arc",
+      "filename": "lookdev_S17_neon_arc_f540.png",
+      "camera": "Cam_S17",
+      "frame": 540,
+      "source": "blender"
+    },
+    "S18",
+    "S19",
+    "S20"
+  ]
+}

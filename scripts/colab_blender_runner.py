@@ -405,17 +405,24 @@ def run_render_stills(
 
     if job.get("export_glb"):
         from scene_builder.assemble import _cmd_build_elements_lab
+        from scene_builder.vfx import temporary_gltf_vfx_proxies
 
         glb_out = out_dir / str(job.get("glb_output_name", "neon_elements_lab.glb"))
-        _cmd_build_elements_lab({"preset": "full_lit", "reset_scene": False})
-        bpy.ops.export_scene.gltf(
-            filepath=str(glb_out),
-            export_format="GLB",
-            export_apply=True,
-            export_draco_mesh_compression_enable=False,
-            export_lights=True,
-            export_cameras=True,
-        )
+        if job.get("glb_animated", True) and build_info.get("preset") == "animated_20shot":
+            scene.frame_set(int(job.get("glb_frame", 640)))
+            bpy.context.view_layer.update()
+        else:
+            _cmd_build_elements_lab({"preset": "full_lit", "reset_scene": False})
+        with temporary_gltf_vfx_proxies(bpy):
+            bpy.ops.export_scene.gltf(
+                filepath=str(glb_out),
+                export_format="GLB",
+                export_apply=True,
+                export_draco_mesh_compression_enable=False,
+                export_lights=True,
+                export_cameras=True,
+                export_animations=True,
+            )
         exports["glb"] = {
             "filename": glb_out.name,
             "bytes": glb_out.stat().st_size,
