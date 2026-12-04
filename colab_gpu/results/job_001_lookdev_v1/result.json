@@ -1,0 +1,203 @@
+{
+  "status": "ok",
+  "action": "render_stills",
+  "completed_at": "2026-12-04T14:49:30Z",
+  "elapsed_sec": 111.72,
+  "build_info": {
+    "source": "scene_builder",
+    "preset": "animated_20shot",
+    "object_count": 151,
+    "active_camera": "Cam_S01"
+  },
+  "device_info": {
+    "requested_device": "AUTO",
+    "cycles_device": "GPU",
+    "compute_backend": "OPTIX",
+    "enabled_devices": [
+      {
+        "name": "NVIDIA L4",
+        "type": "OPTIX"
+      }
+    ],
+    "denoiser": "OPENIMAGEDENOISE",
+    "denoising_use_gpu": true,
+    "has_oidn_gpu": true,
+    "has_optix_denoiser": true,
+    "blender_version": "5.2.5 LTS",
+    "python_version": "3.13.13"
+  },
+  "stills": [
+    {
+      "shot_id": "S02",
+      "filename": "hero_S02_argon_psu.png",
+      "camera": "Cam_S02",
+      "frame": 72,
+      "width": 1920,
+      "height": 1080,
+      "samples": 64,
+      "seconds": 6.21,
+      "bytes": 950097,
+      "sha256": "f9672b9fb7e6a782d603a0140026277b48dab24c251683bb8cc49b7e441f0bb2",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S03_arc",
+      "filename": "lookdev_S03_argon_arc_f080.png",
+      "camera": "Cam_S03",
+      "frame": 80,
+      "width": 1920,
+      "height": 1080,
+      "samples": 64,
+      "seconds": 5.32,
+      "bytes": 875472,
+      "sha256": "b67621fdafa603b153dc7483fa675bb7255a8510e470e0a584ea302a7a1d670a",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S04",
+      "filename": "hero_S04_argon_reveal.png",
+      "camera": "Cam_S04",
+      "frame": 132,
+      "width": 1920,
+      "height": 1080,
+      "samples": 64,
+      "seconds": 5.18,
+      "bytes": 1075128,
+      "sha256": "6d5197f0563b4a637c7c00d8df0d42c032c6bc37fe772a28c071a05448167c10",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S05_tape",
+      "filename": "lookdev_S05_carbon_tape_f165.png",
+      "camera": "Cam_S05",
+      "frame": 165,
+      "width": 1920,
+      "height": 1080,
+      "samples": 64,
+      "seconds": 5.39,
+      "bytes": 1129971,
+      "sha256": "daa0bc5f9f92e1d88afc62b9bee319c41ff487c2c4a23df128ba52e5822c0408",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S08",
+      "filename": "hero_S08_carbon_flame.png",
+      "camera": "Cam_S08",
+      "frame": 262,
+      "width": 1920,
+      "height": 1080,
+      "samples": 64,
+      "seconds": 17.6,
+      "bytes": 533955,
+      "sha256": "fc6f32a87163c125ad8f4b2dc01e9df583a394e9ace2c14e896260cf72452074",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S12",
+      "filename": "hero_S12_hydrogen_burner.png",
+      "camera": "Cam_S12",
+      "frame": 386,
+      "width": 1920,
+      "height": 1080,
+      "samples": 64,
+      "seconds": 7.55,
+      "bytes": 1029939,
+      "sha256": "8dd646898c75000852cc549871cdbf82cc9308767bbd61220d3d8ff4e26c07ca",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S13_vortex",
+      "filename": "lookdev_S13_hydrogen_vortex_f405.png",
+      "camera": "Cam_S13",
+      "frame": 405,
+      "width": 1920,
+      "height": 1080,
+      "samples": 64,
+      "seconds": 9.75,
+      "bytes": 313928,
+      "sha256": "bee4908ec4edac8e13e517b329e1a0cf76500efe06c560fddae05f6e624b3de8",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S14",
+      "filename": "hero_S14_triptych_unlit_neon.png",
+      "camera": "Cam_S14",
+      "frame": 444,
+      "width": 1920,
+      "height": 1080,
+      "samples": 64,
+      "seconds": 13.34,
+      "bytes": 1168178,
+      "sha256": "3fb8ac687f3a4af9681d35d6ed78503a4a35b776fe8ac81ad11c0c439e3049dd",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S16",
+      "filename": "hero_S16_neon_psu.png",
+      "camera": "Cam_S16",
+      "frame": 526,
+      "width": 1920,
+      "height": 1080,
+      "samples": 64,
+      "seconds": 7.19,
+      "bytes": 977856,
+      "sha256": "83165eff71189ff915f29b670a0b8a17546ca54de9fb6108b96d89cafd1b99b1",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S17_arc",
+      "filename": "lookdev_S17_neon_arc_f540.png",
+      "camera": "Cam_S17",
+      "frame": 540,
+      "width": 1920,
+      "height": 1080,
+      "samples": 64,
+      "seconds": 10.2,
+      "bytes": 925452,
+      "sha256": "8c6322224ae000160349f9512985b9f0df71fafe5661a611c2dc4a035fc52fb9",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S18",
+      "filename": "hero_S18_neon_reveal.png",
+      "camera": "Cam_S18",
+      "frame": 590,
+      "width": 1920,
+      "height": 1080,
+      "samples": 64,
+      "seconds": 9.28,
+      "bytes": 1167085,
+      "sha256": "4d5ebe849ffdcb3a7ca754276d35767a3d511ae1304cc0199244583a209a4d77",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S19",
+      "filename": "hero_S19_hero_wide.png",
+      "camera": "Cam_S19",
+      "frame": 640,
+      "width": 1920,
+      "height": 1080,
+      "samples": 64,
+      "seconds": 9.58,
+      "bytes": 810788,
+      "sha256": "86ba57c0069d5971b6a964da8852e760541bc8ec9858c343177beb501e2dbbf2",
+      "source": "blender_cycles"
+    },
+    {
+      "shot_id": "S20",
+      "filename": "hero_S20_end_card.png",
+      "frame": 780,
+      "width": 1920,
+      "height": 1080,
+      "samples": 0,
+      "seconds": 1.35,
+      "bytes": 1633881,
+      "sha256": "cfddc86383f4e8a9c050dff010b165c7fca0ebfe91d3ece766442640066f1bd7",
+      "source": "end_card"
+    }
+  ],
+  "exports": {},
+  "job_id": "job_001_lookdev_v1",
+  "total_wall_sec": 113.25,
+  "published_artifacts": []
+}
