@@ -1,6 +1,6 @@
 {
   "state": "running",
-  "updated_at": "2026-12-04T17:50:45Z",
+  "updated_at": "2026-12-04T17:52:17Z",
   "branch": "gpu-render",
   "cache_root": "/content/neon_blender_gpu_cache",
   "cpu_count": 12,
@@ -33,15 +33,15 @@
   },
   "current_job": "job_007_polish_film_1080p",
   "progress": {
-    "updated_at": "2026-12-04T17:50:40Z",
+    "updated_at": "2026-12-04T17:52:07Z",
     "action": "render_film",
     "phase": "3d_frames",
-    "done": 595,
+    "done": 625,
     "total": 715,
-    "last_frame": 594,
+    "last_frame": 624,
     "cached": 537,
-    "avg_sec_per_frame": 2.98,
-    "eta_sec": 358.0,
+    "avg_sec_per_frame": 2.96,
+    "eta_sec": 266.5,
     "compute_backend": "OPTIX"
   },
   "last_completed_job": "job_006_polish_stills_1080p",
