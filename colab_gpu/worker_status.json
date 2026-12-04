@@ -1,0 +1,38 @@
+{
+  "state": "idle",
+  "updated_at": "2026-12-04T13:44:19Z",
+  "branch": "gpu-render",
+  "cache_root": "/content/neon_blender_gpu_cache",
+  "cpu_count": 2,
+  "nvidia": {
+    "available": true,
+    "gpus": [
+      {
+        "name": "Tesla T4",
+        "vram_mb": 15360,
+        "driver": "580.82.07"
+      }
+    ]
+  },
+  "cycles": {
+    "requested_device": "AUTO",
+    "cycles_device": "GPU",
+    "compute_backend": "OPTIX",
+    "enabled_devices": [
+      {
+        "name": "Tesla T4",
+        "type": "OPTIX"
+      }
+    ],
+    "denoiser": "OPENIMAGEDENOISE",
+    "denoising_use_gpu": true,
+    "has_oidn_gpu": true,
+    "has_optix_denoiser": true,
+    "blender_version": "5.2.5 LTS",
+    "python_version": "3.13.13"
+  },
+  "current_job": null,
+  "progress": null,
+  "last_completed_job": null,
+  "error": null
+}
