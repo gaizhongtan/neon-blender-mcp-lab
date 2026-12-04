@@ -1,0 +1,10 @@
+{
+  "action": "render_stills",
+  "preset": "animated_20shot",
+  "device": "auto",
+  "denoiser": "auto",
+  "width": 1920,
+  "height": 1080,
+  "samples": 32,
+  "shots": ["S19"]
+}
