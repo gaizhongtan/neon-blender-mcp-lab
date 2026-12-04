@@ -51,25 +51,25 @@ MCP Clients (Antigravity / Claude / Codex / CLI)         Browser Clients (Deskto
 
 Canonical Blender Z-up metric coordinates (`+X` right, `+Y` back, `+Z` up, benchtop surface at `Z = 0.0 m`):
 
-- **Benchtop & Studio**: Satin-matte charcoal epoxy slab (`2.20 m × 0.80 m × 0.06 m`, `X ∈ [-1.10, +1.10]`, `Y ∈ [-0.30, +0.50]`, `0.008 m` chamfered front edge) with micro-roughness smudges catching 4-color specular reflections; rear matte backsplash curb (`Y = +0.46 m`, `H = 0.12 m`); dark vertical-paneled back wall (`Y = +0.95 m`); softly defocused background amber & red-stoppered glassware (`X ≈ ±1.00 m, Y ≈ +0.58 m`).
-- **Front Row — Hand-Torn Crepe Masking Tape Labels**: `Y = -0.155 m, Z = 0.0004 m` (`Carbon` features stacked double strips `Carbon` + `(CH₄)` at `Y = -0.195 m`).
+- **Benchtop & Studio**: Satin-matte charcoal epoxy slab (`2.20 m × 0.80 m × 0.06 m`, `X ∈ [-1.10, +1.10]`, `Y ∈ [-0.30, +0.50]`, `0.008 m` chamfered front edge) with micro-roughness smudges & clearcoat catching 4-color specular reflections; rear matte backsplash curb (`Y = +0.46 m`, `H = 0.12 m`); recessed dark vertical-paneled back wall (`Y = +1.35 m`, 24 deep-reveal slats); rim-lit background amber & red-stoppered bokeh glassware (`X ≈ -1.14, -0.68, +0.69, +1.15 m, Y ∈ [0.62, 0.66] m`).
+- **Front Row — Hand-Torn Crepe Masking Tape Labels**: `Y = -0.155 m, Z ∈ [0.0002, 0.0020] m` (`ny=28` multi-octave fBM hand-torn jagged paper edges with OpenGL tangent-space crepe normal map; `Carbon` features stacked double strips `Carbon` + `(CH₄)` at `Y = -0.195 m`).
 - **Outer Flanking Mirrored `CENTRAL SCIENTIFIC CO. MODEL G-5000` HV Power Supplies**:
-  - **Left (Argon)**: `X = -0.84 m, Y = +0.06 m`, inward yaw `+12°`, front anodized aluminum plaque (`[⚡] DANGER [⚡]`, `5,000 V AC · HIGH VOLTAGE`, `CH. 1 — ARGON (Ar) TUBE · 4.2 Torr`, `18 mA RMS`, `CENTRAL SCIENTIFIC CO. · CHICAGO, USA · LUMINOUS SPECTRUM SUPPLY`, `MODEL G-5000 · 60 Hz`, `DISCONNECT BEFORE SERVICING`, `S/N 54-0017`), amethyst pilot jewel, outer shorter white 3–4 shed porcelain insulator (`-X`), inner taller maroon 5–6 shed insulator (`+X`), arched HV leads.
-  - **Right (Neon)**: `X = +0.84 m, Y = +0.06 m`, inward yaw `-12°`, front plaque (`CH. 4 — NEON (Ne) TUBE · 5.5 Torr`, `S/N 54-0024`), ruby pilot jewel, **horizontally mirrored** top insulators (inner taller maroon `-X`, outer shorter white `+X`), arched HV leads.
+  - **Left (Argon)**: `X = -0.84 m, Y = +0.06 m`, inward yaw `+12°`, TrueType FreeType-rendered anodized aluminum front plaque (`[⚡] DANGER [⚡]`, `5,000 V AC · HIGH VOLTAGE`, `CH. 1 — ARGON (Ar) TUBE · 4.2 Torr`, `18 mA RMS`, `CENTRAL SCIENTIFIC CO. · CHICAGO, USA · LUMINOUS SPECTRUM SUPPLY`, `MODEL G-5000 · 60 Hz`, `DISCONNECT BEFORE SERVICING`, `S/N 54-0017`), diamond-faceted amethyst pilot jewel (`IOR 1.65`) with chrome reflector cup & internal micro point light, outer shorter white 3–4 shed porcelain insulator (`-X`), inner taller maroon 5–6 shed insulator (`+X`), arched HV leads.
+  - **Right (Neon)**: `X = +0.84 m, Y = +0.06 m`, inward yaw `-12°`, front plaque (`CH. 4 — NEON (Ne) TUBE · 5.5 Torr`, `S/N 54-0024`), diamond-faceted ruby pilot jewel (`IOR 1.76`), **horizontally mirrored** top insulators (inner taller maroon `-X`, outer shorter white `+X`), arched HV leads.
 - **Rear Row — 4 Brushed-Brass `GAS` Turret Valves**: `Y = +0.34 m`, `X ∈ {-0.54, -0.18, +0.18, +0.54}` with navy-blue enamel `GAS` medallions and 90° CCW tapered levers. Clamped matte-black rubber hoses feed **Carbon** and **Hydrogen** burners; **Argon** and **Neon** rear valves remain closed and unconnected.
 
 | Station | Coordinates `(X, Y, Z)` | Tape Label | Apparatus & Verbatim Inscriptions | Spectral Physics & Palette | Valve / PSU State |
 |---|---|---|---|---|---|
-| **1. Argon (`Ar`)** | `(-0.54, 0.00, 0.00)` | `Argon` | Tirrill stand + machined brass HV socket + double-walled borosilicate (`IOR 1.47`) Plücker discharge tube + Left `MODEL G-5000` (`CH. 1 · 4.2 Torr`) | `415–470 nm` branching breakdown sparks → striated royal blue-violet/lavender plasma (`#6A4CFF`–`#D8CCFF`) | Left HV toggle UP, amethyst jewel lit; rear `GAS` valve closed/unconnected |
-| **2. Carbon (`CH₄`)** | `(-0.18, 0.00, 0.00)` | `Carbon` + `(CH₄)` | Cast-iron hex `H-4000 / TIRRILL USA` Bunsen burner, diamond-knurled brass needle wheel, **partially closed** air collar, rainbow heat-blued barrel, slotted crown | 5-frame ignition latency → sharp electric cyan C₂ Swan cone (`473/516 nm`, `#19E6E0`) + tall turbulent golden-orange incandescent soot plume (`#FF9E2C`–`#FF5508`) | Rear `GAS` turret 90° CCW open + clamped rubber hose |
-| **3. Hydrogen (`H₂`)** | `(+0.18, 0.00, 0.00)` | `Hydrogen` | Cast-iron hex `H-4000 / TIRRILL USA` Bunsen burner, **fully OPEN** air collar exposing internal brass spud jet, heat-blued barrel, slotted crown | Buoyant translucent starting vortex ring → slender low-luminosity pale sapphire/cobalt-blue flame (`434/486 nm`, `#3B6CFF`–`#B8D8FF`) | Rear `GAS` turret 90° CCW open + clamped rubber hose |
-| **4. Neon (`Ne`)** | `(+0.54, 0.00, 0.00)` | `Neon` | Tirrill stand + brass HV socket + borosilicate Plücker discharge tube + Right `MODEL G-5000` (`CH. 4 · 5.5 Torr`, mirrored insulators) | Unlit clear glass (`S14`) → jagged white-peach vertical breakdown arc → fiery crimson/vermilion striated plasma (`585–640 nm`, `#FF2A18`–`#FFB088`) | Right HV toggle UP, ruby jewel lit; rear `GAS` valve closed/unconnected |
+| **1. Argon (`Ar`)** | `(-0.54, 0.00, 0.00)` | `Argon` | Tirrill stand + machined brass HV socket + double-walled borosilicate (`IOR 1.47`) Plücker discharge tube + Left `MODEL G-5000` (`CH. 1 · 4.2 Torr`) | `415–470 nm` per-frame fractal forked breakdown lightning → pure Cycles volumetric striated royal blue-violet/lavender plasma (`#6A4CFF`–`#D8CCFF`) | Left HV toggle UP, amethyst jewel lit; rear `GAS` valve closed/unconnected |
+| **2. Carbon (`CH₄`)** | `(-0.18, 0.00, 0.00)` | `Carbon` + `(CH₄)` | Cast-iron hex `H-4000 / TIRRILL USA` burnished-relief Bunsen burner, diamond-knurled brass needle wheel, **partially closed** air collar, desaturated heat-tempered barrel, slotted crown | 5-frame ignition latency → pure Cycles volumetric electric cyan C₂ Swan cone (`473/516 nm`, `#19E6E0`) + tall 4D turbulent golden-orange blackbody soot plume + wispy blue-gray smoke | Rear `GAS` turret 90° CCW open + clamped rubber hose |
+| **3. Hydrogen (`H₂`)** | `(+0.18, 0.00, 0.00)` | `Hydrogen` | Cast-iron hex `H-4000 / TIRRILL USA` Bunsen burner, **fully OPEN** air collar exposing internal brass spud jet, heat-tempered barrel, slotted crown | Pure Cycles volumetric buoyant toroidal starting vortex ring (`S13 f405`) → slender low-luminosity pale sapphire/cobalt-blue flame (`434/486 nm`, `#3B6CFF`–`#B8D8FF`) | Rear `GAS` turret 90° CCW open + clamped rubber hose |
+| **4. Neon (`Ne`)** | `(+0.54, 0.00, 0.00)` | `Neon` | Tirrill stand + brass HV socket + borosilicate Plücker discharge tube + Right `MODEL G-5000` (`CH. 4 · 5.5 Torr`, mirrored insulators) | Unlit clear glass (`S14`) → per-frame fractal jagged white-peach vertical breakdown arc → pure Cycles volumetric fiery crimson/vermilion striated plasma (`585–640 nm`, `#FF2A18`–`#FFB088`) | Right HV toggle UP, ruby jewel lit; rear `GAS` valve closed/unconnected |
 
 ---
 
 ## 20-Shot Storyboard Summary (`24.0 fps`, `840 Frames`, `35.00 s`)
 
-The showcase film unfolds in 5 acts (`f000–f839`), accompanied by **9 Hero Cycles CPU Stills (`1280×720`)**: **`S02`**, **`S04`**, **`S08`**, **`S12`**, **`S14`**, **`S16`**, **`S18`**, **`S19`**, and **`S20`**.
+The showcase film unfolds in 5 acts (`f000–f839`), accompanied by **9 Canonical `1920×1080 @ 96 spp` Cycles OptiX + OIDN Hero Stills**: **`S02`**, **`S04`**, **`S08`**, **`S12`**, **`S14`**, **`S16`**, **`S18`**, **`S19`**, and **`S20`**.
 
 | Shot | Act | Frames | Time (s) | Dur (s) | Camera / Framing | Visual Action | Audio Cue |
 |---|---|---|---|---|---|---|---|
@@ -251,12 +251,12 @@ Copy and adjust paths from `configs/mcp_config.example.json` for Antigravity, Cl
 
 ---
 
-## Security Architecture
+## Security Architecture & Tier 5 Hardening
 
 - **AST Safe Mode (`mcp_server/safe_mode.py`, `BLENDER_MCP_SAFE_MODE=1` default)**: Pre-bridge deny-by-default AST validator (`200,000 bytes (200 KB)` / `20,000` node / depth-`24` caps) with strict module allowlists (`math`, `json`, `random`, `colorsys`, `itertools`, `functools`, `collections`, `typing`, `bpy`, `bmesh`, `mathutils`). Rejects `os`, `subprocess`, `socket`, `eval`, `exec`, dunder escapes, format-string attribute traversal, copybuffer file escapes (jointly enforced with `blender_addon/command_registry.py`), and destructive operators with exact line diagnostics (`SANDBOX_VIOLATION`) before touching Blender.
-- **Runtime `WeakSandboxForLLM` (`blender_addon/weak_sandbox.py`)**: Enforces `--disable-autoexec` (`use_scripts_auto_execute=False`), intercepts `bpy.ops.wm.open_mainfile` (rejecting `use_scripts=True` and forcing `use_scripts=False`), blocks `sys.exit`/`exit`/`quit`, and blocks the 8 destructive `bpy.ops.wm.*` operators (`quit_blender`, `read_factory_settings`, `read_factory_userpref`, `read_userpref`, `read_homefile`, `revert_mainfile`, `recover_last_session`, `recover_auto_save`) inside the Blender process (while copybuffer file escapes are blocked by `mcp_server/safe_mode.py` + `blender_addon/command_registry.py`).
-- **Canonical Path Jail (`mcp_server/path_jail.py`)**: `os.path.realpath` + `os.path.commonpath` restricts all render outputs, exports, and `/artifacts/*` reads strictly inside `artifacts/`, rejecting `..`, backslashes, NUL/CR/LF, symlinks, and disallowed extensions (`PATH_VIOLATION`).
-- **Streamable HTTP `OriginValidationMiddleware` & Loopback Auth**: Rejects external, `null`, malformed, or duplicate `Origin` headers on `/mcp` with HTTP `403 Forbidden`; binds strictly to loopback (`127.0.0.1`) by default; supports optional per-request HMAC-SHA256 nonced authentication (`BLENDER_MCP_TOKEN` / `0600` `BLENDER_MCP_TOKEN_FILE`) on the `\0`-delimited TCP bridge.
+- **Runtime `WeakSandboxForLLM` (`blender_addon/weak_sandbox.py`)**: Enforces `--disable-autoexec` (`use_scripts_auto_execute=False`), intercepts `bpy.ops.wm.open_mainfile` (rejecting `use_scripts=True` and forcing `use_scripts=False`), blocks `sys.exit`/`exit`/`quit`, **`os._exit`/`os.kill`/`signal.raise_signal`**, **ALL `bpy.ops.script.*` operators** (via both `_op_create_function` and direct attribute patching with guaranteed `__exit__` hook restoration), and blocks the 8 destructive `bpy.ops.wm.*` operators inside the Blender process.
+- **Canonical Path Jail & Pre-`mkdir` Validation (`mcp_server/path_jail.py`, `mcp_server/server.py`, `blender_addon/command_registry.py`)**: `os.path.realpath` + `os.path.commonpath` restricts all render outputs, exports, and `/artifacts/*` reads strictly inside `artifacts/`, rejecting `..`, backslashes, NUL/CR/LF, symlinks, and disallowed extensions (`PATH_VIOLATION`); `render_preview` and `render_final` validate `width`, `height`, `samples`, and `frame` **before** calling `path_jail.resolve(..., create_parents=True)` (zero orphan directories on invalid parameters); `configure_element_station` strictly bounds `intensity ∈ [0.0, 3.0]`.
+- **Streamable HTTP Origin Guard, 16 MiB Body Cap, Single-Flight Lock & TCP Connection Cap**: `OriginValidationMiddleware` rejects external, `null`, malformed, or duplicate `Origin` headers on `/mcp` with HTTP `403 Forbidden`; `MaxBodySizeMiddleware` enforces a `16 MiB` request body ceiling (`HTTP 413 REQUEST_TOO_LARGE`) on both declared `Content-Length` and chunked/streamed bodies; `POST /api/scene/build` and `POST /api/render` share an atomic zero-await single-flight `supervisor` lock (`HTTP 409 RENDER_IN_PROGRESS` on contention); `BridgeServer` caps concurrent TCP clients (`max_clients = 64`) on the `\0`-delimited loopback bridge with optional per-request HMAC-SHA256 nonced auth (`BLENDER_MCP_TOKEN` / `0600` `BLENDER_MCP_TOKEN_FILE`).
 
 ---
 
@@ -286,10 +286,10 @@ npm --prefix web run dev
 
 ### Workbench Panels & Offline Resilience
 
-1. **`LabViewport3D`**: Real-time Three.js `WebGLRenderer` (`ACESFilmicToneMapping`, `SRGBColorSpace`, `OrbitControls`, `EffectComposer` + `UnrealBloomPass` + `OutputPass`). Automatically loads `/artifacts/neon_elements_lab.glb` when present and drives canonical emissive cores, flames, pilot jewels, toggles, valves, and 4 station `PointLight`s at 60 fps. Seamlessly renders a full procedural 4-station dark-lab Three.js scene when `.glb` is not yet built, and degrades cleanly to an interactive 2D SVG dark-lab schematic when WebGL is disabled (zero `console.error` / `pageerror`).
-2. **`ElementControls`**: Scene preset selector (`full_lit`, `triptych_unlit_neon`, `argon_solo`, `all_off`, `animated_20shot`), Build Scene, Render Preview/Hero (graceful HTTP `409` busy handling), Export `.GLB`/`.BLEND`, 26 camera presets (`hero_wide`..`overhead`, `S01`–`S19`), and 4 tactile station cards (`Argon`, `Carbon`, `Hydrogen`, `Neon`) with switches, intensity sliders, `voltage_kv`, and `flame_turbulence`.
-3. **`RenderGallery` & Split Comparator**: Displays all 9 Hero Cycles Plates (`S02`..`S20`) plus session renders, paired with a stage mode switcher (**WebGL 3D ↔ Split Compare ↔ Cycles Plate**) featuring a pointer- and keyboard-accessible drag comparator.
-4. **`FilmPlayer`**: Streams `/artifacts/gemini_elements_3d_reproduction.mp4` when rendered, paired with a 24 fps timecode readout and an interactive 20-shot `S01–S20` storyboard jump strip synced to both `<video>` seek position and 3D viewport camera presets.
+1. **`LabViewport3D`**: Real-time Three.js `WebGLRenderer` (`ACESFilmicToneMapping`, `SRGBColorSpace`, `OrbitControls`, hardware-GPU `PMREMGenerator` darkroom IBL + `EffectComposer`/`UnrealBloomPass`/`OutputPass`, adaptive software-WebGL SwiftShader scheduling). Automatically loads animated `/artifacts/neon_elements_lab.glb` when present and drives canonical emissive cores, transient breakdown arc bursts, flames, needle knob, faceted pilot jewels, toggles, valves, and 4 station `PointLight`s at 60 fps. Seamlessly renders a full procedural 4-station dark-lab Three.js scene when `.glb` is not yet built, and degrades cleanly to an interactive 2D SVG dark-lab schematic when WebGL is disabled (zero `console.error` / `pageerror`).
+2. **`ElementControls`**: Scene preset selector (`full_lit`, `triptych_unlit_neon`, `argon_solo`, `all_off`, `animated_20shot`), Build Scene, Render Preview/Hero (graceful HTTP `409` busy handling), Export `.GLB`/`.BLEND`, 26 camera presets (`hero_wide`..`overhead`, `S01`–`S19`, aligned 1:1 with `scene_builder/animation.py`), and 4 tactile station cards (`Argon`, `Carbon`, `Hydrogen`, `Neon`) with switches, intensity sliders, `voltage_kv`, and `flame_turbulence`.
+3. **`RenderGallery` & Split Comparator**: Displays all 9 `1920×1080` Hero Cycles Plates (`S02`..`S20`) plus session renders, paired with a stage mode switcher (**WebGL 3D ↔ Split Compare ↔ Cycles Plate**) featuring a pointer- and keyboard-accessible drag comparator.
+4. **`FilmPlayer`**: Streams `/artifacts/gemini_elements_3d_reproduction.mp4` (`1920×1080`, `24.0 fps`, 48 kHz stereo AAC) when rendered, paired with a 24 fps timecode readout and an interactive 20-shot `S01–S20` storyboard jump strip synced to both `<video>` seek position and 3D viewport camera presets.
 5. **`McpInspector`**: Hydrates from `GET /api/mcp/tools` (falling back to a read-only reference schema catalog when offline — never faking execution), validates JSON arguments client-side, executes `POST /api/mcp/call` with explicit `role="alert"` error banners on `isError: true`, renders inline `ImageContent` PNG previews, and streams live `WS /ws/events` + `GET /api/mcp/logs` audit traces.
 6. **Backend Offline / Demo Preview Mode**: When opened statically (`npm --prefix web run preview`) or when `/api/health` is unreachable (`503`), the UI cleanly displays a non-blocking **Backend Offline / Demo Preview** banner with a manual **Reconnect** action while keeping the procedural 3D bench, station sliders, camera presets, and 20-shot storyboard fully interactive.
 
@@ -300,7 +300,7 @@ npm --prefix web run dev
 | `POST /mcp` | Mounted MCP Streamable HTTP endpoint (`Origin` validated) |
 | `GET /api/health` | Bridge connectivity, Blender version, OIDN status, active job |
 | `GET /api/scene` | Built status, 4 stations, active camera, `glb_url`, `blend_url`, `film_url`, `renders[]`, `storyboard_shots[]` |
-| `POST /api/scene/build` | Build lab preset via MCP + export `.glb`, broadcasts `scene_updated` |
+| `POST /api/scene/build` | Build lab preset via MCP + export `.glb` under single-flight lock (`409` if busy), broadcasts `scene_updated` |
 | `PATCH /api/stations/{element}` | Update `argon\|carbon\|hydrogen\|neon` (`enabled`, `intensity`, `voltage_kv`, `flame_turbulence`) |
 | `POST /api/camera` | Switch camera preset (`hero_wide`..`S19`) or explicit location/target/lens |
 | `POST /api/render` | Trigger Cycles CPU preview/hero render under single-flight lock (`409` if busy) |
@@ -309,27 +309,27 @@ npm --prefix web run dev
 | `POST /api/mcp/call` | Execute any MCP tool, append audit log, emit `mcp_call` WS event |
 | `GET /api/mcp/logs?limit=100` | Fetch recent MCP call audit history |
 | `WS /ws/events` | Real-time JSON event stream (`mcp_call`, `render_progress`, `render_complete`, `scene_updated`, `bridge_status`) |
-| `GET /artifacts/{filepath}` | Path-jailed static serving of `.glb`, `.blend`, `.png`, and `.mp4` artifacts |
+| `GET /artifacts/{filepath}` | Path-jailed static serving of `.glb`, `.blend`, `.png`, and `.mp4` artifacts (HTTP `206` range supported) |
 
 ---
 
 ## Reproducible MCP Film Pipeline (`scripts/build_and_render_via_mcp.py`)
 
-Build the complete scene, export `.blend` & `.glb`, render all 9 Cycles CPU hero plates, synthesize 48 kHz stereo audio, and render + mux the 35.0 s 24 fps 840-frame showcase film **strictly through our own MCP server**:
+Build the complete scene, export `.blend` & animated `.glb`, render all 9 Cycles hero plates, synthesize physical-acoustics 48 kHz stereo audio, and render + mux the 35.0 s 24 fps 840-frame showcase film **strictly through our own MCP server**:
 
 ```bash
-# Default CPU-optimized reproduction profile (2-vCPU friendly)
-.venv/bin/python scripts/build_and_render_via_mcp.py
+# Default CPU-optimized reproduction profile (2-vCPU friendly, volume_biased=True)
+.venv/bin/python scripts/build_and_render_via_mcp.py --device CPU
 
-# High-resolution workstation/GPU Cycles profile (1920×1080 Cycles full sequence)
-.venv/bin/python scripts/build_and_render_via_mcp.py --profile 1080p-cycles
+# Full 1920×1080 Cycles GPU/workstation profile (auto selects OPTIX/CUDA if available, else CPU)
+.venv/bin/python scripts/build_and_render_via_mcp.py --profile 1080p-cycles --device auto
 ```
 
-Expected generated artifacts inside `artifacts/`:
-- `artifacts/neon_elements_lab.blend` — Complete Blender 5.2 scene archive
-- `artifacts/neon_elements_lab.glb` — glTF 2.0 interactive web viewport export
-- `artifacts/renders/*.png` — 9 Cycles CPU + OIDN + `AgX - Punchy` + `Fog Glow` hero plates (`S02`, `S04`, `S08`, `S12`, `S14`, `S16`, `S18`, `S19`, `S20`)
-- `artifacts/gemini_elements_3d_reproduction.mp4` — 35.0 s, 24.0 fps, 840-frame H.264 + 48 kHz stereo AAC film
+Canonical verified artifacts inside `artifacts/`:
+- `artifacts/neon_elements_lab.blend` — Complete Blender 5.2 scene archive (`~3.99 MB`, `27` packed images, `CPU` / `volume_biased=True`)
+- `artifacts/neon_elements_lab.glb` — Animated glTF 2.0 interactive web viewport export (`~6.77 MB`, `f640` steady state with cool+warm HDR emissive proxies)
+- `artifacts/renders/*.png` — 9 **`1920×1080 @ 96 spp`** Cycles OptiX + GPU OIDN + `AgX - Punchy` + `Fog Glow` hero plates (`S02`, `S04`, `S08`, `S12`, `S14`, `S16`, `S18`, `S19`, `S20`)
+- `artifacts/gemini_elements_3d_reproduction.mp4` — **`1920×1080`**, `35.0 s`, `24.0 fps`, `840-frame` H.264 High (`crf=17`, `+faststart`) + 48 kHz stereo AAC film (`11.6 MB`, rendered on NVIDIA L4 OptiX @ `36 spp`)
 
 ---
 
@@ -338,16 +338,19 @@ Expected generated artifacts inside `artifacts/`:
 ```text
 neon-blender-mcp-lab/
 ├── README.md
+├── PROJECT.md
 ├── pyproject.toml
 ├── configs/
 │   └── mcp_config.example.json
 ├── scripts/
 │   ├── install_blender.sh
-│   └── build_and_render_via_mcp.py
+│   ├── build_and_render_via_mcp.py
+│   ├── colab_blender_runner.py
+│   └── colab_gpu_worker.py
 ├── blender_addon/               # Blender 5.2 dual-mode bridge extension (\0 TCP, WeakSandboxForLLM)
 ├── mcp_server/                  # MCP Python SDK v2 server (stdio + Streamable HTTP, AST safe_mode, path_jail)
-├── scene_builder/               # Procedural 4-station dark lab geometry, textures, VFX, 20-shot anim & stereo audio
-├── workbench_api/               # FastAPI/Starlette server (/mcp, /api/*, /ws/events, single-flight supervisor)
+├── scene_builder/               # Procedural 4-station dark lab geometry, textures, volumetric VFX, 20-shot anim & stereo audio
+├── workbench_api/               # FastAPI/Starlette server (/mcp, /api/*, /ws/events, single-flight supervisor, 16MiB cap)
 ├── web/                         # Vite + React + TS + Three.js interactive 3D workbench UI
 │   ├── package.json
 │   ├── tsconfig.json
@@ -361,22 +364,30 @@ neon-blender-mcp-lab/
 │       ├── scene/buildProceduralLab.ts
 │       ├── styles/index.css
 │       └── components/{LabViewport3D,ElementControls,RenderGallery,FilmPlayer,McpInspector,Icons}.tsx
-├── artifacts/                   # Generated .blend, .glb, Cycles hero stills, and 35.0s MP4
+├── artifacts/                   # Canonical .blend, animated .glb, 9× 1080p Cycles hero stills, and 1080p 35.0s MP4
 └── tests/
-    ├── unit/
-    └── integration/
+    ├── unit/                    # 1,017 unit tests
+    ├── integration/             # 85 live Blender/MCP/Workbench integration tests
+    └── e2e/                     # 290 opaque-box E2E Tiers 1–4 + 7 Tier 5 adversarial hardening tests
 ```
 
-### Verification Commands
+### Verification Commands (`1,399 / 1,399` Verified PASS, 0 Skips)
 
 ```bash
 # 1. Validate Blender 5.2 extension manifest
 blender --background --command extension validate blender_addon </dev/null
 
-# 2. Run Python unit & integration suites
-.venv/bin/pytest tests/unit tests/integration/
+# 2. Run Python unit, integration & Tier 5 security hardening suites
+.venv/bin/pytest tests/unit/ tests/e2e/test_tier5_adversarial_hardening.py
+.venv/bin/pytest tests/integration/
 
-# 3. Typecheck & build Web Workbench production bundle
+# 3. Run full E2E Tiers 1–4 sequentially (290 tests)
+.venv/bin/pytest tests/e2e/ -m tier1
+.venv/bin/pytest tests/e2e/ -m tier2
+.venv/bin/pytest tests/e2e/ -m tier3
+.venv/bin/pytest tests/e2e/ -m tier4
+
+# 4. Typecheck & build Web Workbench production bundle
 npm --prefix web run typecheck
 npm --prefix web run build
 ```

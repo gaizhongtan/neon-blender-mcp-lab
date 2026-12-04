@@ -65,8 +65,8 @@ DEFAULT_RAW_LENS_MM: float = 50.0
 NAMED_CAMERA_PRESETS: dict[str, dict[str, Any]] = {
     "hero_wide": {
         "object_name": "Cam_Hero_Wide",
-        "location": [0.000, -2.220, 0.385],
-        "target": [0.000, 0.020, 0.235],
+        "location": [0.000, -2.080, 0.355],
+        "target": [0.000, 0.020, 0.180],
         "lens_mm": 42.0,
         "dof_fstop": 5.6,
     },

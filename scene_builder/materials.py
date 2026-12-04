@@ -414,7 +414,7 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     _set_bsdf(
         bsdf,
         **{
-            "Base Color": (0.34, 0.075, 0.045, 1.0),
+            "Base Color": (0.16, 0.055, 0.035, 1.0),
             "Metallic": 0.0,
             "Roughness": 0.34,
             "IOR": 1.55,
@@ -466,8 +466,16 @@ def build_material_library() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
         tc = nt.nodes.new("ShaderNodeTexCoord")
         tc.location = (-780, 120)
         tex_p = _add_image_node(nt, bl_images[f"plaque_{ch_key}"], location=(-460, 220), extension="CLIP")
+        plaque_mix = nt.nodes.new("ShaderNodeMix")
+        plaque_mix.name = "PlaqueAnodizeTint"
+        plaque_mix.data_type = "RGBA"
+        plaque_mix.blend_type = "MULTIPLY"
+        plaque_mix.location = (-200, 220)
+        plaque_mix.inputs["Factor"].default_value = 1.0
+        plaque_mix.inputs[7].default_value = (0.32, 0.38, 0.42, 1.0)
         nt.links.new(tc.outputs["UV"], tex_p.inputs["Vector"])
-        nt.links.new(tex_p.outputs["Color"], bsdf.inputs["Base Color"])
+        nt.links.new(tex_p.outputs["Color"], plaque_mix.inputs[6])
+        nt.links.new(plaque_mix.outputs[2], bsdf.inputs["Base Color"])
 
         wear_noise = nt.nodes.new("ShaderNodeTexNoise")
         wear_noise.location = (-460, -40)
