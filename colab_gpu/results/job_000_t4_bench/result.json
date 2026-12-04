@@ -1,0 +1,48 @@
+{
+  "status": "ok",
+  "action": "render_stills",
+  "completed_at": "2026-12-04T13:46:27Z",
+  "elapsed_sec": 16.0,
+  "build_info": {
+    "source": "scene_builder",
+    "preset": "animated_20shot",
+    "object_count": 131,
+    "active_camera": "Cam_S01"
+  },
+  "device_info": {
+    "requested_device": "AUTO",
+    "cycles_device": "GPU",
+    "compute_backend": "OPTIX",
+    "enabled_devices": [
+      {
+        "name": "Tesla T4",
+        "type": "OPTIX"
+      }
+    ],
+    "denoiser": "OPENIMAGEDENOISE",
+    "denoising_use_gpu": true,
+    "has_oidn_gpu": true,
+    "has_optix_denoiser": true,
+    "blender_version": "5.2.5 LTS",
+    "python_version": "3.13.13"
+  },
+  "stills": [
+    {
+      "shot_id": "S19",
+      "filename": "hero_S19_hero_wide.png",
+      "camera": "Cam_S19",
+      "frame": 640,
+      "width": 1920,
+      "height": 1080,
+      "samples": 32,
+      "seconds": 13.03,
+      "bytes": 1178211,
+      "sha256": "a1da9c13a6996c29525bb669bd37bcd75f2526a89328f5bcf1dc67c96d595106",
+      "source": "blender_cycles"
+    }
+  ],
+  "exports": {},
+  "job_id": "job_000_t4_bench",
+  "total_wall_sec": 17.53,
+  "published_artifacts": []
+}
